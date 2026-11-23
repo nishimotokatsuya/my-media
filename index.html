@@ -3,16 +3,406 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>私のホームページ</title>
+  <meta name="description" content="療育に関する情報を、知りたいことや療育の5領域から探せるサイトです。">
+  <meta name="theme-color" content="#ffffff">
+  <title>療育スコープ</title>
+  <style>
+    :root {
+      --ink: #29343a;
+      --muted: #68757b;
+      --line: #e6ebea;
+      --blue: #e8f4fa;
+      --blue-strong: #cfe7f2;
+      --green: #edf5e8;
+      --green-strong: #dcebd2;
+      --paper: #ffffff;
+      --soft: #f7f9f7;
+      --accent: #527485;
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--paper);
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans JP",
+        "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+      line-height: 1.85;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    .site-header {
+      border-bottom: 1px solid var(--line);
+      background: rgba(255,255,255,.96);
+    }
+
+    .header-inner {
+      width: min(100% - 40px, 960px);
+      min-height: 76px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+    }
+
+    .site-name {
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: .06em;
+    }
+
+    main {
+      width: min(100% - 40px, 760px);
+      margin: 0 auto;
+      padding: 54px 0 76px;
+    }
+
+    .search-section {
+      padding: 30px;
+      background: var(--blue);
+      border: 1px solid #deedf4;
+      border-radius: 20px;
+    }
+
+    .section-title {
+      margin: 0 0 16px;
+      font-size: 1.2rem;
+      font-weight: 700;
+    }
+
+    .search-form {
+      display: flex;
+      gap: 10px;
+    }
+
+    .search-input {
+      flex: 1;
+      min-width: 0;
+      min-height: 54px;
+      padding: 12px 16px;
+      border: 1px solid #d7e3e8;
+      border-radius: 11px;
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+      font-size: 1rem;
+    }
+
+    .search-input::placeholder { color: #89969b; }
+
+    .search-input:focus-visible,
+    .search-button:focus-visible,
+    .domain-link:focus-visible {
+      outline: 3px solid #8dbbd0;
+      outline-offset: 3px;
+    }
+
+    .search-button {
+      min-width: 92px;
+      padding: 10px 18px;
+      border: 0;
+      border-radius: 11px;
+      background: #52788a;
+      color: #fff;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .search-note {
+      margin: 10px 0 0;
+      color: #5f737d;
+      font-size: .88rem;
+    }
+
+    .domains-section { margin-top: 48px; }
+
+    .domains-section .section-title { margin-bottom: 18px; }
+
+    .domain-list {
+      display: grid;
+      gap: 12px;
+    }
+
+    .domain-link {
+      min-height: 70px;
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #fff;
+      transition: background-color .15s ease, border-color .15s ease;
+    }
+
+    .domain-link:nth-child(odd) { background: #fbfdfb; }
+    .domain-link:nth-child(even) { background: #fbfdfe; }
+    .domain-link:hover {
+      border-color: #cbdedb;
+      background: var(--soft);
+    }
+
+    .domain-number {
+      width: 36px;
+      height: 36px;
+      flex: 0 0 36px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: var(--green);
+      color: #536d4c;
+      font-size: .88rem;
+      font-weight: 700;
+    }
+
+    .domain-link:nth-child(even) .domain-number {
+      background: var(--blue);
+      color: #4f7181;
+    }
+
+    .domain-name {
+      font-weight: 650;
+      font-size: 1.02rem;
+    }
+
+    .chevron {
+      margin-left: auto;
+      color: #829096;
+      font-size: 1.35rem;
+      line-height: 1;
+    }
+
+    .search-results {
+      margin-top: 28px;
+    }
+
+    .results-heading {
+      margin: 0 0 14px;
+      font-size: 1.05rem;
+    }
+
+    .result-item {
+      padding: 18px 2px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .result-title {
+      margin: 0 0 5px;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .result-summary {
+      margin: 0;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+
+    .empty-message {
+      padding: 18px;
+      border-radius: 12px;
+      background: var(--soft);
+      color: var(--muted);
+    }
+
+    .site-footer {
+      padding: 24px 20px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      text-align: center;
+      font-size: .82rem;
+    }
+
+    @media (max-width: 560px) {
+      .header-inner {
+        width: min(100% - 32px, 960px);
+        min-height: 66px;
+      }
+
+      .site-name { font-size: 1.2rem; }
+
+      main {
+        width: min(100% - 32px, 760px);
+        padding: 30px 0 54px;
+      }
+
+      .search-section {
+        padding: 22px 18px;
+        border-radius: 16px;
+      }
+
+      .search-form { gap: 8px; }
+      .search-button { min-width: 76px; padding-inline: 12px; }
+      .domains-section { margin-top: 38px; }
+      .domain-link { min-height: 66px; padding: 14px 15px; }
+      .domain-name { font-size: .96rem; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        transition-duration: .01ms !important;
+      }
+    }
+  </style>
 </head>
 <body>
+  <header class="site-header">
+    <div class="header-inner">
+      <p class="site-name">療育スコープ</p>
+    </div>
+  </header>
 
-  <h1>私のホームページ</h1>
+  <main>
+    <section class="search-section" aria-labelledby="search-heading">
+      <h1 class="section-title" id="search-heading">記事を検索する</h1>
+      <form class="search-form" id="search-form" role="search">
+        <input
+          class="search-input"
+          id="search-input"
+          type="search"
+          placeholder="知りたいこと・困っていることを入力"
+          aria-label="検索する言葉"
+        >
+        <button class="search-button" type="submit">検索</button>
+      </form>
+      <p class="search-note">サイト内のすべての記事から検索できます。</p>
+    </section>
 
-  <p>このページはGitHub Pagesで作成しています。</p>
+    <section class="search-results" id="search-results" aria-live="polite" hidden></section>
 
-  <h2>お知らせ</h2>
-  <p>これから少しずつホームページを作っていきます。</p>
+    <section class="domains-section" aria-labelledby="domains-heading">
+      <h2 class="section-title" id="domains-heading">療育の5領域から探す</h2>
+      <nav class="domain-list" aria-label="療育の5領域">
+        <a class="domain-link" href="#health-life">
+          <span class="domain-number">01</span>
+          <span class="domain-name">健康・生活</span>
+          <span class="chevron" aria-hidden="true">›</span>
+        </a>
+        <a class="domain-link" href="#motor-sensory">
+          <span class="domain-number">02</span>
+          <span class="domain-name">運動・感覚</span>
+          <span class="chevron" aria-hidden="true">›</span>
+        </a>
+        <a class="domain-link" href="#cognition-behavior">
+          <span class="domain-number">03</span>
+          <span class="domain-name">認知・行動</span>
+          <span class="chevron" aria-hidden="true">›</span>
+        </a>
+        <a class="domain-link" href="#language-communication">
+          <span class="domain-number">04</span>
+          <span class="domain-name">言語・コミュニケーション</span>
+          <span class="chevron" aria-hidden="true">›</span>
+        </a>
+        <a class="domain-link" href="#relationships-social">
+          <span class="domain-number">05</span>
+          <span class="domain-name">人間関係・社会性</span>
+          <span class="chevron" aria-hidden="true">›</span>
+        </a>
+      </nav>
+    </section>
+  </main>
 
+  <footer class="site-footer">
+    <small>© 療育スコープ</small>
+  </footer>
+
+  <script>
+    /*
+      記事データは、記事を追加するときに登録します。
+      title: 検索結果と記事ページで使う見出し
+      summary: 検索結果に表示する短い説明
+      body: 記事本文
+      domain: 療育の5領域
+      keywords: 関連キーワード
+      url: 記事ページのURL
+    */
+    const articles = [];
+
+    const form = document.getElementById("search-form");
+    const input = document.getElementById("search-input");
+    const results = document.getElementById("search-results");
+
+    function normalize(value) {
+      return value.toLocaleLowerCase("ja").replace(/\s+/g, "");
+    }
+
+    function scoreArticle(article, query) {
+      const q = normalize(query);
+      const title = normalize(article.title || "");
+      const summary = normalize(article.summary || "");
+      const body = normalize(article.body || "");
+      const keywords = (article.keywords || []).map(normalize);
+
+      let score = 0;
+      if (title.includes(q)) score += 100;
+      if (summary.includes(q)) score += 45;
+      if (body.includes(q)) score += 25;
+      if (keywords.some(keyword => keyword.includes(q) || q.includes(keyword))) score += 15;
+
+      // 関連語は記事データ側で登録し、直接一致より低い優先度にする
+      const relatedTerms = article.relatedTerms || [];
+      if (relatedTerms.map(normalize).some(term => term.includes(q) || q.includes(term))) {
+        score += 8;
+      }
+      return score;
+    }
+
+    function renderResults(query) {
+      const ranked = articles
+        .map(article => ({ article, score: scoreArticle(article, query) }))
+        .filter(item => item.score > 0)
+        .sort((a, b) => b.score - a.score);
+
+      results.hidden = false;
+      results.replaceChildren();
+
+      const heading = document.createElement("h2");
+      heading.className = "results-heading";
+      heading.textContent = `「${query}」の検索結果`;
+      results.appendChild(heading);
+
+      if (ranked.length === 0) {
+        const message = document.createElement("p");
+        message.className = "empty-message";
+        message.textContent = "該当する記事はまだありません。別の言葉でも検索してみてください。";
+        results.appendChild(message);
+        return;
+      }
+
+      ranked.forEach(({ article }) => {
+        const item = document.createElement("article");
+        item.className = "result-item";
+
+        const title = document.createElement(article.url ? "a" : "h3");
+        title.className = "result-title";
+        title.textContent = article.title;
+        if (article.url) title.href = article.url;
+
+        const summary = document.createElement("p");
+        summary.className = "result-summary";
+        summary.textContent = article.summary || "";
+
+        item.append(title, summary);
+        results.appendChild(item);
+      });
+    }
+
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      const query = input.value.trim();
+      if (!query) {
+        input.focus();
+        return;
+      }
+      renderResults(query);
+      results.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  </script>
 </body>
 </html>
