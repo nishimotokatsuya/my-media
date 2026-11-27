@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="ボタンの留め外しに関係する動きと、道具を使った具体的な練習方法を紹介します。">
+  <title>ボタンの留め外しが難しい｜療育スコープ</title>
+  <style>
+    :root {
+      --ink: #26343b;
+      --muted: #5d6c73;
+      --blue: #e8f4fa;
+      --blue-line: #cfe5ef;
+      --green: #edf5e8;
+      --green-line: #d8e8ce;
+      --paper: #ffffff;
+      --page: #f7fafb;
+      --accent: #4c7182;
+      --link: #315f75;
+      --border: #e3eaed;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--page);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Yu Gothic", "Hiragino Kaku Gothic ProN",
+        "Hiragino Sans", Meiryo, sans-serif;
+      font-size: 16px;
+      line-height: 1.9;
+      letter-spacing: 0.02em;
+    }
+
+    a { color: var(--link); }
+
+    .site-header {
+      background: var(--paper);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-inner,
+    main,
+    .footer-inner {
+      width: min(100% - 40px, 820px);
+      margin-inline: auto;
+    }
+
+    .header-inner {
+      min-height: 64px;
+      display: flex;
+      align-items: center;
+    }
+
+    .site-name {
+      color: var(--ink);
+      text-decoration: none;
+      font-size: 1.12rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+    }
+
+    main {
+      padding-top: 34px;
+      padding-bottom: 64px;
+    }
+
+    .breadcrumb {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 0.84rem;
+    }
+
+    .breadcrumb a {
+      text-decoration: none;
+    }
+
+    .article-heading {
+      margin: 0 0 30px;
+      padding: 22px 24px;
+      background: var(--blue);
+      border: 1px solid var(--blue-line);
+      border-radius: 14px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.55rem, 5vw, 2rem);
+      line-height: 1.5;
+      font-weight: 700;
+    }
+
+    section {
+      margin-top: 34px;
+    }
+
+    h2 {
+      margin: 0 0 16px;
+      padding: 0 0 10px;
+      border-bottom: 2px solid var(--blue-line);
+      font-size: 1.3rem;
+      line-height: 1.55;
+    }
+
+    h3 {
+      margin: 22px 0 8px;
+      font-size: 1.08rem;
+      line-height: 1.6;
+    }
+
+    p {
+      margin: 0 0 14px;
+    }
+
+    .lead-note {
+      margin-top: 14px;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .ability-list {
+      display: grid;
+      gap: 12px;
+      margin: 18px 0 0;
+    }
+
+    .ability {
+      padding: 16px 18px;
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .ability h3 {
+      margin: 0 0 6px;
+    }
+
+    .ability p:last-child {
+      margin-bottom: 0;
+    }
+
+    .case {
+      margin-top: 18px;
+      padding: 18px 20px;
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .case h3 {
+      margin-top: 0;
+    }
+
+    .tool-label {
+      display: inline-block;
+      margin: 5px 0 8px;
+      padding: 3px 10px;
+      background: var(--green);
+      border: 1px solid var(--green-line);
+      border-radius: 999px;
+      color: #435b3d;
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
+
+    ul {
+      margin: 8px 0 14px;
+      padding-left: 1.35em;
+    }
+
+    li {
+      margin: 4px 0;
+      padding-left: 0.1em;
+    }
+
+    .tips {
+      padding: 18px 22px;
+      background: var(--green);
+      border: 1px solid var(--green-line);
+      border-radius: 12px;
+    }
+
+    .tips ul {
+      margin: 0;
+    }
+
+    .caution {
+      margin-top: 26px;
+      padding: 16px 18px;
+      background: #f7f9fa;
+      border-left: 4px solid #b9cbd2;
+      border-radius: 6px;
+      color: var(--muted);
+      font-size: 0.91rem;
+    }
+
+    .meta-section {
+      padding-top: 22px;
+      border-top: 1px solid var(--border);
+    }
+
+    .tag-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 10px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .tag-list li {
+      margin: 0;
+      padding: 5px 11px;
+      background: var(--blue);
+      border-radius: 999px;
+      color: #3e5e6d;
+      font-size: 0.85rem;
+    }
+
+    .site-footer {
+      background: var(--paper);
+      border-top: 1px solid var(--border);
+    }
+
+    .footer-inner {
+      padding-top: 20px;
+      padding-bottom: 24px;
+      color: var(--muted);
+      font-size: 0.84rem;
+    }
+
+    .footer-inner a {
+      text-decoration: none;
+    }
+
+    @media (max-width: 600px) {
+      body {
+        font-size: 15.5px;
+        line-height: 1.9;
+      }
+
+      .header-inner,
+      main,
+      .footer-inner {
+        width: min(100% - 32px, 820px);
+      }
+
+      main {
+        padding-top: 24px;
+        padding-bottom: 48px;
+      }
+
+      .article-heading {
+        margin-bottom: 24px;
+        padding: 19px 18px;
+        border-radius: 12px;
+      }
+
+      section {
+        margin-top: 29px;
+      }
+
+      h2 {
+        font-size: 1.2rem;
+      }
+
+      .ability,
+      .case {
+        padding: 15px 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="site-name" href="index.html">療育スコープ</a>
+    </div>
+  </header>
+
+  <main>
+    <nav class="breadcrumb" aria-label="パンくずリスト">
+      <a href="index.html">トップページ</a> ＞ ボタンの留め外しが難しい
+    </nav>
+
+    <article>
+      <header class="article-heading">
+        <h1>ボタンの留め外しが難しい</h1>
+      </header>
+
+      <section aria-labelledby="movements">
+        <h2 id="movements">ボタンの留め外しに必要な動き</h2>
+        <p>
+          ボタンの留め外しには、指先でボタンをつまむことに加え、布を押さえる、
+          ボタンと穴の位置を合わせる、通す力を調整する、動作の順番を組み立てる、
+          といった複数の力が関係します。困っている動きに合わせて、次のような活動を
+          練習に取り入れることがあります。
+        </p>
+
+        <div class="ability-list">
+          <div class="ability">
+            <h3>1．指先の微細運動</h3>
+            <p>
+              親指と人差し指で小さな物をつまむ、指先で向きを変える、押し込む・引き出す
+              といった動きです。粘土を指先でつまむ、洗濯ばさみを開閉する、大きめの
+              ペグをつまんで穴に入れるなどの活動が例になります。
+            </p>
+          </div>
+
+          <div class="ability">
+            <h3>2．両手の協調</h3>
+            <p>
+              片方の手で布を押さえながら、もう片方の手でボタンを操作する力です。
+              両手でタオルをたたむ、容器を片手で支えてふたを回す、布を押さえながら
+              ひもを通すなど、左右の手に違う役割を持たせる活動が役立つ場合があります。
+            </p>
+          </div>
+
+          <div class="ability">
+            <h3>3．視覚的な位置確認・目と手の協応</h3>
+            <p>
+              目でボタンとボタン穴の位置や向きを確かめ、その情報に合わせて手を動かす力です。
+              色や形を見分けて同じ場所に置く、線に沿って指でなぞる、見本と同じ配置に
+              並べるなど、視覚的な注意や目と手の協応を使う活動が考えられます。
+              ビジョントレーニングと呼ばれる活動を取り入れる場合も、本人が難しさを
+              感じている動きに結びつく内容を選びます。
+            </p>
+          </div>
+
+          <div class="ability">
+            <h3>4．力加減と動作の調整</h3>
+            <p>
+              ボタンを穴に押し込む強さや、布を引く方向・力を調整する力です。
+              スポンジを握る・離す、やわらかいボールを押す、粘土を押し広げるなど、
+              力を加えたり弱めたりする遊びを通して経験できます。
+            </p>
+          </div>
+
+          <div class="ability">
+            <h3>5．動作の順序・運動の組み立て</h3>
+            <p>
+              「布を押さえる」「ボタンをつまむ」「穴に通す」「反対側へ引き出す」といった
+              手順を理解し、順番に動く力です。写真や絵の手順カードを見ながら、
+              一つずつ動作を確かめる方法があります。
+            </p>
+          </div>
+        </div>
+        <p class="lead-note">
+          すべての練習が必要というわけではありません。どの動きでつまずいているかを
+          観察し、本人に合った活動を選びます。
+        </p>
+      </section>
+
+      <section aria-labelledby="practice">
+        <h2 id="practice">具体的な事例と道具を使った練習方法</h2>
+
+        <div class="case">
+          <h3>事例1：ボタンを指先でつまみにくい</h3>
+          <p>
+            ボタンをつまみ続けられない、指先から落ちてしまう場合は、まず大きくて
+            つまみやすい物から始めます。
+          </p>
+          <span class="tool-label">使える道具・活動例</span>
+          <ul>
+            <li>大きめのボタンが付いたボタン練習ボード</li>
+            <li>大きめのペグをつまんで差し込むペグボード</li>
+            <li>洗濯ばさみの開閉や、粘土を指先でつまむ遊び</li>
+          </ul>
+          <p>
+            最初はボタンをつまんで持ち上げるだけ、次に穴の近くまで運ぶ、最後に穴へ
+            通す、というように動作を分けて練習します。
+          </p>
+        </div>
+
+        <div class="case">
+          <h3>事例2：片方の手で布を押さえられない</h3>
+          <p>
+            ボタンを操作している間に服や布が動いてしまう場合は、両手の役割を分ける
+            活動から取り組みます。
+          </p>
+          <span class="tool-label">使える道具・活動例</span>
+          <ul>
+            <li>滑り止めマットの上に置いたボタン練習ボード</li>
+            <li>片手で布を押さえながら、もう片方の手で大きなひもを通す練習</li>
+            <li>タオルを両手でたたむ、袋を片手で支えて物を入れる遊び</li>
+          </ul>
+          <p>
+            布がずれにくい環境をつくり、押さえる手の位置を確認しながら行います。
+            慣れてきたら、補助を少しずつ減らしていきます。
+          </p>
+        </div>
+
+        <div class="case">
+          <h3>事例3：ボタンと穴の位置を合わせにくい</h3>
+          <p>
+            ボタン穴を見つけにくい、ボタンを穴の位置に運ぶときにずれてしまう場合は、
+            見やすい色や大きさの教材を使います。
+          </p>
+          <span class="tool-label">使える道具・活動例</span>
+          <ul>
+            <li>ボタンと布の色に差があるボタン練習ボード</li>
+            <li>色や形の同じものを探して置くマッチングカード</li>
+            <li>太い線を指でなぞる、線の終点にシールを貼る課題</li>
+          </ul>
+          <p>
+            はじめはボタン穴の位置が分かりやすい教材を使い、見本を見ながら位置を
+            合わせます。見つけることができたら、実際の服に近い大きさや色の教材へ
+            少しずつ移行します。
+          </p>
+        </div>
+
+        <div class="case">
+          <h3>事例4：どの順番で動かせばよいか分かりにくい</h3>
+          <p>
+            一つひとつの動きはできても、続けて行うと止まってしまう場合は、手順を
+            分かりやすく示します。
+          </p>
+          <span class="tool-label">使える道具・活動例</span>
+          <ul>
+            <li>「布を押さえる」「ボタンをつまむ」などを示した写真・絵カード</li>
+            <li>大きなボタンと穴が付いた練習用の布</li>
+            <li>大人が途中まで行い、最後の「引き出す」動作を本人が行う練習</li>
+          </ul>
+          <p>
+            一度にすべての手順を求めず、できる工程から本人に任せます。慣れてきたら、
+            本人が行う工程を一つずつ増やします。
+          </p>
+        </div>
+      </section>
+
+      <section aria-labelledby="tips">
+        <h2 id="tips">取り組みやすくする工夫</h2>
+        <div class="tips">
+          <ul>
+            <li>大きめのボタンから試す</li>
+            <li>服を手元に置いて練習する</li>
+            <li>最初はボタンを外す練習から始める</li>
+            <li>布が動かないように固定する</li>
+            <li>ボタンとボタン穴の位置が見やすい教材を使う</li>
+            <li>できる工程から始め、少しずつ練習する範囲を広げる</li>
+          </ul>
+        </div>
+      </section>
+
+      <aside class="caution">
+        小さなボタンやビーズなどを使う活動は、誤飲を防ぐため必ず大人が見守ってください。
+        道具は年齢や発達段階に合った大きさ・素材を選びます。日常生活での困りごとが
+        大きい場合や、練習方法に迷う場合は、作業療法士などの専門職に相談する方法もあります。
+      </aside>
+
+      <section class="meta-section" aria-labelledby="domains">
+        <h2 id="domains">関連する発達支援の5領域</h2>
+        <ul class="tag-list">
+          <li>健康・生活</li>
+          <li>運動・感覚</li>
+          <li>認知・行動</li>
+        </ul>
+      </section>
+
+      <section class="meta-section" aria-labelledby="keywords">
+        <h2 id="keywords">関連キーワード</h2>
+        <ul class="tag-list">
+          <li>着替え</li>
+          <li>手先の不器用さ</li>
+          <li>指先の微細運動</li>
+          <li>両手の協調</li>
+          <li>目と手の協応</li>
+          <li>ボタン練習</li>
+        </ul>
+      </section>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <a href="index.html">療育スコープ トップページへ戻る</a>
+    </div>
+  </footer>
+</body>
+</html>
