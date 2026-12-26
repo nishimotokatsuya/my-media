@@ -1,0 +1,18 @@
+CREATE TABLE IF NOT EXISTS entries (
+  slug TEXT PRIMARY KEY,
+  version INTEGER NOT NULL,
+  draft TEXT NOT NULL,
+  published TEXT,
+  listing TEXT,
+  dirty INTEGER NOT NULL,
+  updated INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS media (
+  id TEXT PRIMARY KEY,
+  slug TEXT NOT NULL REFERENCES entries(slug),
+  mime TEXT NOT NULL,
+  content TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS media_by_article ON media(slug);
+CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS attempts (id TEXT PRIMARY KEY, total INTEGER NOT NULL, expires INTEGER NOT NULL);

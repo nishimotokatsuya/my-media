@@ -1,0 +1,187 @@
+import assets from './.build/assets.mjs'
+import {listing, slugOK, imageId} from './model.mjs'
+import {homeHTML, articleHTML} from './render.mjs'
+import {Problem, validate, check, picture} from './validate.mjs'
+
+const cookieName='__Host-scope'
+const jsonType='application/json; charset=utf-8'
+const htmlType='text/html; charset=utf-8'
+const ttl=12*60*60
+const uuid=()=>crypto.randomUUID().replaceAll('-','')
+const digest=value=>crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))
+const conflict='別の画面で更新されました。入力内容を控え、一覧から記事を開き直してください。'
+function response(body,type=htmlType,status=200,extra={}){
+  return new Response(body,{status,headers:{
+    'Content-Type':type, 'Cache-Control':'private, no-store',
+    'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',
+    'Content-Security-Policy':"default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; frame-src 'self' about:; object-src 'none'",
+    'X-Frame-Options':'DENY','X-Robots-Tag':type===htmlType?'all':'noindex',...extra
+  }})
+}
+const json=(v,status=200,headers)=>response(JSON.stringify(v),jsonType,status,headers)
+const cookie=(value,seconds)=>({'Set-Cookie':cookieName+'='+value+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+seconds})
+async function sessionID(key,token){
+  const bytes=await digest(key+':'+token)
+  return Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('')
+}
+async function session(req,env){
+  const m=(req.headers.get('Cookie')||'').match(/(?:^|;\s*)__Host-scope=([a-f0-9]{64})(?:;|$)/)
+  if(!m||!env.ADMIN_KEY)return null
+  const id=await sessionID(env.ADMIN_KEY,m[1])
+  const record=await env.DB.prepare('SELECT id FROM sessions WHERE id=? AND expires>?').bind(id,Date.now()).first()
+  return record?.id
+}
+async function login(req,env){
+  const {DB,ADMIN_KEY}=env
+  check(ADMIN_KEY && ADMIN_KEY.length>=32,'管理用の初期設定が必要です。',503)
+  check(Number(req.headers.get('content-length'))<=2000,'入力が長すぎます。')
+  const now=Date.now()
+  const input=await req.text()
+  const ip=req.headers.get('CF-Connecting-IP')||'local'
+  const id=await sessionID(ADMIN_KEY,'login:'+ip+':'+Math.floor(now/600000))
+  const prior=await DB.prepare('SELECT total FROM attempts WHERE id=?').bind(id).first()
+  check(!prior||prior.total<8,'しばらく待ってから再度お試しください。',429)
+  const [actual,expected]=await Promise.all([digest(input),digest(ADMIN_KEY)])
+  if(!crypto.subtle.timingSafeEqual(actual,expected)){
+    await DB.batch([
+      DB.prepare('DELETE FROM attempts WHERE expires<=?').bind(now),
+      DB.prepare('INSERT INTO attempts VALUES(?,1,?) ON CONFLICT(id) DO UPDATE SET total=total+1').bind(id,now+600000)
+    ])
+    throw new Problem('管理用パスワードを確認してください。',401)
+  }
+  const token=uuid()+uuid()
+  await DB.batch([
+    DB.prepare('DELETE FROM sessions WHERE expires<=?').bind(now),
+    DB.prepare('DELETE FROM attempts WHERE id=? OR expires<=?').bind(id,now),
+    DB.prepare('INSERT INTO sessions VALUES (?,?)').bind(await sessionID(ADMIN_KEY,token),now+ttl*1000)
+  ])
+  return json({ok:true},200,cookie(token,ttl))
+}
+
+async function media(db,id,admin){
+  check(imageId.test(id),'画像がありません。',404)
+  // D1 serializes BLOB values as arrays of numbers. A base64 string keeps reads compact.
+  const filter=admin?'':" AND EXISTS(SELECT 1 FROM json_each(e.published,'$.blocks') b WHERE json_extract(b.value,'$.type')='image' AND json_extract(b.value,'$.id')=m.id)"
+  const row=await db.prepare('SELECT m.mime,m.content FROM media m JOIN entries e ON m.slug=e.slug WHERE m.id=?'+filter)
+    .bind(id).first()
+  check(row,'画像がありません。',404)
+  return response(Uint8Array.fromBase64(row.content),row.mime)
+}
+async function save(req,db){
+  check(Number(req.headers.get('content-length'))<=6200000,'画像の合計サイズが大きすぎます。',413)
+  const form=await req.formData()
+  let data
+  try{data=JSON.parse(form.get('entry'))}catch{}
+  check(data&&typeof data.slug==='string'&&(data.slug==='home'||slugOK.test(data.slug)),'記事を確認してください。')
+  const {version,slug,action}=data
+  const home=slug==='home'
+  check(['draft','publish','unpublish'].includes(action)&&!(home&&action==='unpublish'),'操作を確認してください。')
+  const old=await db.prepare('SELECT version,published,listing FROM entries WHERE slug=?').bind(slug).first()
+  check((old?.version??0)===version,conflict,409)
+  check(action!=='unpublish'||old?.published,'公開状態を確認してください。')
+  const doc=validate(data.doc,home,action==='publish')
+  const raw=JSON.stringify(doc)
+  const live=action==='publish'?raw:action==='draft'?old?.published??null:null
+  const idx=home||!live?null:action==='publish'?JSON.stringify(listing(slug,doc)):old.listing
+  const dirty=raw===live?0:1, now=Date.now()
+  // A concurrent update must abort the entire D1 batch, including image changes.
+  const statements=[old?
+    db.prepare('UPDATE entries SET version=CASE WHEN version=? THEN version+1 ELSE NULL END,draft=?,published=?,listing=?,dirty=?,updated=? WHERE slug=?')
+      .bind(version,raw,live,idx,dirty,now,slug):
+    db.prepare('INSERT INTO entries (slug,version,draft,published,listing,dirty,updated) VALUES (?,1,?,?,?,?,?)')
+      .bind(slug,raw,live,idx,dirty,now)]
+  if(!home){
+    const known=new Set((await db.prepare('SELECT id FROM media WHERE slug=?').bind(slug).all()).results.map(x=>x.id))
+    for(const b of doc.blocks.filter(b=>b.type==='image')){
+      if(known.has(b.id))continue
+      const file=form.get(b.id)
+      check(file,'画像を選び直してください。')
+      const [mime,bytes]=await picture(file)
+      statements.push(db.prepare('INSERT INTO media VALUES (?,?,?,?)').bind(b.id,slug,mime,new Uint8Array(bytes).toBase64()))
+    }
+    // Images still used by either the published copy or its draft must remain available.
+    const keep=new Set([...(live?JSON.parse(live).blocks:[]),...doc.blocks].filter(b=>b.type==='image').map(b=>b.id))
+    for(const id of known)if(!keep.has(id))statements.push(db.prepare('DELETE FROM media WHERE slug=? AND id=?').bind(slug,id))
+  }
+  try{await db.batch(statements)}catch(e){
+    if(/constraint failed: entries\.(version|slug)/i.test(e.message))throw new Problem(conflict,409)
+    throw e
+  }
+  return json({slug,version:version+1,live:!!live,dirty,updated:now})
+}
+
+async function siteData(db){
+  const row=await db.prepare("SELECT published FROM entries WHERE slug='home'").first()
+  return JSON.parse(row.published)
+}
+async function admin(req,env,path){
+  const db=env.DB,post=req.method==='POST'
+  const root=path==='/admin'||path==='/admin/'
+  if(post){
+    check(req.headers.get('Origin')===new URL(req.url).origin&&req.headers.get('X-Scope-Editor')==='1','画面を開き直してください。',403)
+    if(path==='/admin/login')return login(req,env)
+  }else{
+    if(path==='/admin/editor.css')return response(assets.css,'text/css; charset=utf-8')
+    if(path==='/admin/editor.js')return response(assets.editor,'text/javascript; charset=utf-8')
+  }
+  const auth=await session(req,env)
+  if(root&&!post)return response(auth?assets.panel:assets.login,htmlType,200,{'X-Robots-Tag':'noindex, nofollow'})
+  check(auth,'ログインが必要です。別タブで再ログインするとこの画面から再試行できます。',401)
+  if(post){
+    if(path==='/admin/logout'){
+      await db.prepare('DELETE FROM sessions WHERE id=?').bind(auth).run()
+      return json({ok:true},200,cookie('',0))
+    }
+    if(path==='/admin/save')return save(req,db)
+    if(path==='/admin/preview'){
+      const data=await req.json()
+      const doc=validate(data.doc,data.slug==='home',false)
+      return json({html:data.slug==='home'?homeHTML(doc,true):articleHTML(await siteData(db),doc,true)})
+    }
+  }else{
+    if(path.startsWith('/admin/media/'))return media(db,path.slice(13),true)
+    if(path==='/admin/list'){
+      const {results}=await db.prepare("SELECT slug,json_extract(draft,'$.title') title, published IS NOT NULL AS live,dirty,updated FROM entries WHERE slug!='home' ORDER BY updated DESC").all()
+      return json({articles:results,name:(await siteData(db)).name})
+    }
+    if(path.startsWith('/admin/edit/')){
+      const slug=path.slice(12)
+      const row=await db.prepare('SELECT version,draft,published,dirty,updated FROM entries WHERE slug=?').bind(slug).first()
+      check(row,'記事が見つかりません。',404)
+      return json({slug,version:row.version,doc:JSON.parse(row.draft),published:JSON.parse(row.published),dirty:row.dirty,updated:row.updated})
+    }
+  }
+  throw new Problem('ページが見つかりません。',404)
+}
+async function dispatch(req,env){
+  const path=new URL(req.url).pathname,db=env.DB
+  check(['GET','HEAD','POST'].includes(req.method),'許可されていない操作です。',405)
+  if(path==='/admin'||path.startsWith('/admin/'))return admin(req,env,path)
+  check(req.method!=='POST','許可されていない操作です。',405)
+  if(path==='/'||path==='/index.html')return response(homeHTML(await siteData(db)))
+  if(path==='/style.css')return response(assets.legacyCss,'text/css; charset=utf-8')
+  if(path==='/search.js')return response(assets.search,'text/javascript; charset=utf-8')
+  if(path==='/articles.json'){
+    const {results}=await db.prepare('SELECT listing FROM entries WHERE listing IS NOT NULL AND published IS NOT NULL ORDER BY updated DESC').all()
+    return response('['+results.map(r=>r.listing).join(',')+']',jsonType)
+  }
+  if(path.startsWith('/media/'))return media(db,path.slice(7),false)
+  const slug=path.slice(1,-5)
+  if(path.endsWith('.html')&&slugOK.test(slug)){
+    const row=await db.prepare('SELECT published FROM entries WHERE slug=?').bind(slug).first()
+    if(row?.published)return response(articleHTML(await siteData(db),JSON.parse(row.published)))
+  }
+  return response('<!doctype html><html lang="ja"><meta charset="UTF-8"><title>ページが見つかりません</title><p>ページが見つかりません。</p><a href="/">トップページへ戻る</a></html>',htmlType,404)
+}
+export default {
+  async fetch(req,env){
+    try{
+      const r=await dispatch(req,env)
+      return req.method==='HEAD'?new Response(null,r):r
+    }catch(e){
+      const known=e instanceof Problem
+      const message=known?e.message:'処理できませんでした。時間をおいてもう一度お試しください。'
+      return json({error:message},known?e.status:503)
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "ryouiku-scope-editor",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare:local": "node build.mjs && wrangler d1 execute scope-articles --local --file=.build/init.sql",
+    "dev": "wrangler dev --local",
+    "bundle": "wrangler deploy --dry-run --outdir .build/compiled",
+    "test": "npm run bundle && node tests/permissions.cjs && node tests/images.cjs && node tests/browser.cjs"
+  },
+  "devDependencies": {
+    "miniflare": "5.20261217.1",
+    "wrangler": "4.177.0",
+    "playwright": "1.62.1",
+    "sharp": "0.35.5"
+  }
+}
