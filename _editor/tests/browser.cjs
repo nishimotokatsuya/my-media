@@ -47,6 +47,12 @@ async function test(){
     for(const file of ['index.html','button-support.html']){
       await orig.setContent(readFileSync('../'+file,'utf8'))
       await reader.goto(origin+'/'+file)
+      assert.equal(await reader.title(),await orig.title())
+      assert.equal(await reader.locator('meta[name="description"]').getAttribute('content'),
+        await orig.locator('meta[name="description"]').getAttribute('content'))
+      const urls=await reader.locator('a[href],script[src],link[rel="stylesheet"]').evaluateAll(nodes=>
+        nodes.map(n=>new URL(n.href||n.src).pathname))
+      for(const url of new Set(urls))assert.equal((await fetch(origin+url)).status,200,url)
       for(const w of [390,1366]){
         await width(orig,w);await width(reader,w)
         const oldImage=await orig.screenshot({fullPage:true})
@@ -60,8 +66,14 @@ async function test(){
       }
     }
     await orig.close()
+    assert.equal((await fetch(origin+'/missing-page.html')).status,404)
+    assert.equal((await fetch(origin+'/media/'+'a'.repeat(32))).status,404)
+    await reader.goto(origin+'/#q='+encodeURIComponent('該当記事がない検索'))
+    await reader.getByText('該当する記事はまだありません。別の言葉でも検索してみてください。').waitFor()
     for(const q of ['ボタン','ぼたん','ペグボード','着替え']){
       assert.deepEqual(await search(q),['ボタンの留め外しに必要な動き'])
+      assert.equal(await reader.locator('.result-item .result-summary').count(),1)
+      assert.equal(await reader.locator('.result-item').first().evaluate(e=>e.children.length),2)
     }
     await reader.locator('.result-title').click()
     assert.ok(reader.url().endsWith('/button-support.html'))

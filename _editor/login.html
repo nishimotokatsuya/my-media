@@ -6,13 +6,13 @@
   <meta name="robots" content="noindex,nofollow">
   <title>記事の管理｜療育スコープ</title>
   <link rel="stylesheet" href="/admin/editor.css">
-  <script defer src="/admin/editor.js"></script>
+  <script defer src="/admin/access.js"></script>
 </head>
 <body class="login">
   <main class="card">
     <div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="#396879"/><g fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M15.8 23c-3.1-2.1-6.4-2.6-9.1-2.6V9.1c3.7 0 6.8.8 9.1 2.6v11.3zm.4 0c3.1-2.1 6.4-2.6 9.1-2.6V9.1c-3.7 0-6.8.8-9.1 2.6v11.3z"/></g></svg>療育スコープ</div>
     <h1>管理画面にログイン</h1>
-    <form id="login">
+    <form id="login" method="post" action="/admin/login">
       <input autocomplete="username" value="管理者" type="text" hidden>
       <label>管理用パスワード<input type="password" autocomplete="current-password" id="password" required></label>
       <p id="error" role="alert"></p>

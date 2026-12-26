@@ -14,23 +14,8 @@ const button=(text,fn,cls='',hint='')=>{
   b.onclick=fn
   return b
 }
-async function api(path,body){
-  const options={cache:'no-store',credentials:'same-origin'}
-  if(body!==undefined)Object.assign(options,{method:'POST',headers:{'X-Scope-Editor':'1'},body})
-  const res=await fetch('/admin/'+path,options)
-  if(!(res.headers.get('content-type')||'').includes('application/json')) throw Error('通信を確認し、もう一度お試しください。')
-  const json=await res.json()
-  if(!res.ok)throw Error(json.error)
-  return json
-}
-if($('#login')){
-  $('#login').onsubmit=async event=>{
-    event.preventDefault()
-    $('#error').textContent=''
-    try{await api('login',$('#password').value);location.replace('/admin/')}
-    catch(e){$('#error').textContent=e.message}
-  }
-}else setup()
+const api=window.scopeApi
+setup()
 
 function setup(){
   const fieldNames={name:'サイト名',description:'サイトの説明文',heading:'検索欄の見出し',
@@ -321,6 +306,5 @@ function setup(){
   $('#settings').onclick=()=>open('home')
   $('#logout').onclick=()=>{if(leave())run(async()=>{await api('logout','');changed=false;location.replace('/admin/')})}
   window.addEventListener('beforeunload',e=>{if(changed){e.preventDefault();e.returnValue=true}})
-  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
   dashboard()
 }

@@ -6,6 +6,7 @@
   <meta name="robots" content="noindex,nofollow">
   <title>記事の管理｜療育スコープ</title>
   <link rel="stylesheet" href="/admin/editor.css">
+  <script defer src="/admin/access.js"></script>
   <script defer src="/admin/editor.js"></script>
 </head>
 <body>
@@ -26,6 +27,7 @@
     </div>
     <div class="card list" id="list"></div>
     <p class="muted">下書きは管理画面だけに表示されます。公開中の記事を開いても、更新を公開するまで読者には元の記事が表示されます。</p>
+    <p class="muted">30分間操作しないと画面がロックされます。作業を中断するときは、下書きを保存してからログアウトしてください。</p>
   </section>
   <section id="edit" hidden>
     <div class="row split titlebar">
@@ -79,5 +81,15 @@
 </dialog>
 <dialog id="choose"><div class="row split"><h2>本文に追加</h2><button id="cancel" class="quiet">閉じる</button></div><div id="types"></div></dialog>
 <input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden>
+<dialog id="lock" aria-labelledby="lock-title">
+  <h2 id="lock-title">管理画面をロックしました</h2>
+  <p class="muted">この画面を閉じずに再ログインすると、書きかけの内容から作業を続けられます。再ログイン後に保存してください。</p>
+  <form id="unlock" method="post" action="/admin/login">
+    <input autocomplete="username" value="管理者" type="text" hidden>
+    <label>管理用パスワード<input type="password" autocomplete="current-password" id="password" required></label>
+    <p id="error" role="alert"></p>
+    <button class="primary">再ログイン</button>
+  </form>
+</dialog>
 </body>
 </html>

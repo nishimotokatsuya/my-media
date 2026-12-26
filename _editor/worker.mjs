@@ -7,6 +7,9 @@ const cookieName='__Host-scope'
 const jsonType='application/json; charset=utf-8'
 const htmlType='text/html; charset=utf-8'
 const ttl=12*60*60
+const idleMs=30*60*1000
+const loginWindow=10*60*1000
+const attemptLimit=8
 const uuid=()=>crypto.randomUUID().replaceAll('-','')
 const digest=value=>crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))
 const conflict='別の画面で更新されました。入力内容を控え、一覧から記事を開き直してください。'
@@ -14,6 +17,7 @@ function response(body,type=htmlType,status=200,extra={}){
   return new Response(body,{status,headers:{
     'Content-Type':type, 'Cache-Control':'private, no-store',
     'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',
+    'Cross-Origin-Resource-Policy':'same-origin',
     'Content-Security-Policy':"default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; frame-src 'self' about:; object-src 'none'",
     'X-Frame-Options':'DENY','X-Robots-Tag':type===htmlType?'all':'noindex',...extra
   }})
@@ -25,11 +29,21 @@ async function sessionID(key,token){
   return Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('')
 }
 async function session(req,env){
-  const m=(req.headers.get('Cookie')||'').match(/(?:^|;\s*)__Host-scope=([a-f0-9]{64})(?:;|$)/)
-  if(!m||!env.ADMIN_KEY)return null
+  const m=(req.headers.get('Cookie')||'').match(/(?:^|;\s*)__Host-scope=((\d{13})\.[a-f0-9]{64})(?:;|$)/)
+  const now=Date.now()
+  if(!m||!env.ADMIN_KEY||env.ADMIN_KEY.length<32||Number(m[2])<=now)return null
+  // The absolute deadline is part of the token and therefore bound to its stored ID.
   const id=await sessionID(env.ADMIN_KEY,m[1])
-  const record=await env.DB.prepare('SELECT id FROM sessions WHERE id=? AND expires>?').bind(id,Date.now()).first()
-  return record?.id
+  const record=await env.DB.prepare('SELECT expires FROM sessions WHERE id=? AND expires>?').bind(id,now).first()
+  if(!record)return null
+  const next=Math.min(now+idleMs,Number(m[2]))
+  if(next-record.expires>=60000){
+    const result=await env.DB.prepare('UPDATE sessions SET expires=max(expires,?) WHERE id=? AND expires>?')
+      .bind(next,id,now).run()
+    if(!result.meta.changes)return null
+    record.expires=next
+  }
+  return {id,remaining:record.expires-now}
 }
 async function login(req,env){
   const {DB,ADMIN_KEY}=env
@@ -38,22 +52,26 @@ async function login(req,env){
   const now=Date.now()
   const input=await req.text()
   const ip=req.headers.get('CF-Connecting-IP')||'local'
-  const id=await sessionID(ADMIN_KEY,'login:'+ip+':'+Math.floor(now/600000))
-  const prior=await DB.prepare('SELECT total FROM attempts WHERE id=?').bind(id).first()
-  check(!prior||prior.total<8,'しばらく待ってから再度お試しください。',429)
+  const id=await sessionID(ADMIN_KEY,'login:'+ip)
+  // Reserve a slot atomically. An exhausted window cannot be extended by retries.
+  const slot=await DB.prepare(
+    'INSERT INTO attempts (id,total,expires) VALUES (?,1,?) ON CONFLICT(id) DO UPDATE SET '+
+    'total=CASE WHEN attempts.expires<=? THEN 1 ELSE attempts.total+1 END, '+
+    'expires=CASE WHEN attempts.expires<=? THEN excluded.expires ELSE attempts.expires END '+
+    'WHERE attempts.expires<=? OR attempts.total<? RETURNING total'
+  ).bind(id,now+loginWindow,now,now,now,attemptLimit).first()
+  if(!slot)return json({error:'ログインを一時制限しています。10分ほど待ってからお試しください。'},429,{'Retry-After':'600'})
   const [actual,expected]=await Promise.all([digest(input),digest(ADMIN_KEY)])
   if(!crypto.subtle.timingSafeEqual(actual,expected)){
-    await DB.batch([
-      DB.prepare('DELETE FROM attempts WHERE expires<=?').bind(now),
-      DB.prepare('INSERT INTO attempts VALUES(?,1,?) ON CONFLICT(id) DO UPDATE SET total=total+1').bind(id,now+600000)
-    ])
+    if(slot.total===1)await DB.prepare('DELETE FROM attempts WHERE expires<=?').bind(now).run()
     throw new Problem('管理用パスワードを確認してください。',401)
   }
-  const token=uuid()+uuid()
+  const previous=await session(req,env)
+  const token=(now+ttl*1000)+'.'+uuid()+uuid()
   await DB.batch([
-    DB.prepare('DELETE FROM sessions WHERE expires<=?').bind(now),
+    DB.prepare('DELETE FROM sessions WHERE expires<=? OR id=?').bind(now,previous?.id||''),
     DB.prepare('DELETE FROM attempts WHERE id=? OR expires<=?').bind(id,now),
-    DB.prepare('INSERT INTO sessions VALUES (?,?)').bind(await sessionID(ADMIN_KEY,token),now+ttl*1000)
+    DB.prepare('INSERT INTO sessions VALUES (?,?)').bind(await sessionID(ADMIN_KEY,token),now+idleMs)
   ])
   return json({ok:true},200,cookie(token,ttl))
 }
@@ -122,14 +140,15 @@ async function admin(req,env,path){
     if(path==='/admin/login')return login(req,env)
   }else{
     if(path==='/admin/editor.css')return response(assets.css,'text/css; charset=utf-8')
-    if(path==='/admin/editor.js')return response(assets.editor,'text/javascript; charset=utf-8')
+    if(path==='/admin/access.js')return response(assets.access,'text/javascript; charset=utf-8')
   }
   const auth=await session(req,env)
   if(root&&!post)return response(auth?assets.panel:assets.login,htmlType,200,{'X-Robots-Tag':'noindex, nofollow'})
-  check(auth,'ログインが必要です。別タブで再ログインするとこの画面から再試行できます。',401)
+  if(!auth)return json({error:'もう一度ログインしてください。'},401)
   if(post){
+    if(path==='/admin/session')return json({remaining:auth.remaining})
     if(path==='/admin/logout'){
-      await db.prepare('DELETE FROM sessions WHERE id=?').bind(auth).run()
+      await db.prepare('DELETE FROM sessions WHERE id=?').bind(auth.id).run()
       return json({ok:true},200,cookie('',0))
     }
     if(path==='/admin/save')return save(req,db)
@@ -139,6 +158,7 @@ async function admin(req,env,path){
       return json({html:data.slug==='home'?homeHTML(doc,true):articleHTML(await siteData(db),doc,true)})
     }
   }else{
+    if(path==='/admin/editor.js')return response(assets.editor,'text/javascript; charset=utf-8')
     if(path.startsWith('/admin/media/'))return media(db,path.slice(13),true)
     if(path==='/admin/list'){
       const {results}=await db.prepare("SELECT slug,json_extract(draft,'$.title') title, published IS NOT NULL AS live,dirty,updated FROM entries WHERE slug!='home' ORDER BY updated DESC").all()
@@ -180,7 +200,7 @@ export default {
       return req.method==='HEAD'?new Response(null,r):r
     }catch(e){
       const known=e instanceof Problem
-      const message=known?e.message:'処理できませんでした。時間をおいてもう一度お試しください。'
+    const message=known?e.message:'処理できませんでした。時間をおいてもう一度お試しください。'
       return json({error:message},known?e.status:503)
     }
   }

@@ -42,7 +42,7 @@ writeFileSync('.build/init.sql',read('schema.sql')+'\n'+insert('home',defaults)+
 const bundle={
   home:home.replace(/<script>[\s\S]*?<\/script>/,'<script src="/search.js" defer></script>'),
   legacyCss:read('../style.css'),articleStyle:getStyle(article), search:read('search.js'), editor:read('editor.js'),
-  css:read('editor.css'), panel:read('panel.html'),login:read('login.html')
+  css:read('editor.css'), panel:read('panel.html'),login:read('login.html'),access:read('access.js')
 }
 function getStyle(html){return html.match(/<style>([\s\S]+?)<\/style>/)[1]}
 writeFileSync('.build/assets.mjs','export default '+JSON.stringify(bundle)+'\n')

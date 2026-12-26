@@ -5,7 +5,7 @@ const {resolve}=require('node:path')
 async function local(){
   const key=randomBytes(32).toString('hex')
   const mf=new Miniflare(convertV4MiniflareOptions({
-    modules:true, scriptPath:resolve('.build/compiled/worker.js'), compatibilityDate:'2026-11-01',
+    cf:false, modules:true, scriptPath:resolve('.build/compiled/worker.js'), compatibilityDate:'2026-11-01',
     d1Databases:['DB'],bindings:{ADMIN_KEY:key},host:'127.0.0.1',port:0
   }))
   try{
