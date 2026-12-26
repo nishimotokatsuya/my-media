@@ -74,13 +74,19 @@ async function test(){
       assert.deepEqual(await search(q),['ボタンの留め外しが難しい'])
       assert.equal(await reader.locator('.result-item .result-summary').count(),1)
       assert.equal(await reader.locator('.result-headline').innerText(),'ボタンの留め外しに必要な動き')
-      assert.equal(await reader.locator('.result-item').first().evaluate(e=>e.children.length),3)
+      assert.equal(await reader.locator('.result-item').first().evaluate(e=>e.children.length),2)
       assert.ok(await reader.locator('.result-item').first().evaluate(e=>{
         const link=getComputedStyle(e.querySelector('.result-title'))
-        return link.textDecorationLine.includes('underline') &&
-          parseFloat(link.fontSize)>parseFloat(getComputedStyle(e.querySelector('.result-headline')).fontSize)
+        const line=getComputedStyle(e.querySelector('summary'))
+        return link.textDecorationLine.includes('underline') && line.whiteSpace==='nowrap' &&
+          line.textOverflow==='ellipsis' && parseFloat(line.fontSize)<=parseFloat(link.fontSize)*.56 &&
+          [...e.querySelectorAll('summary span')].every(s=>getComputedStyle(s).fontSize===line.fontSize)
       }))
     }
+    const details=reader.locator('.result-info summary')
+    await details.press('Enter')
+    assert.equal(await details.evaluate(e=>getComputedStyle(e).whiteSpace),'normal')
+    await details.press('Enter')
     await reader.locator('.result-title').click()
     assert.ok(reader.url().endsWith('/button-support.html'))
     for(const w of [320,390,768,1366]){

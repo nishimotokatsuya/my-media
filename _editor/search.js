@@ -85,11 +85,15 @@ function drawCards(matches,area,box){
       // Only search results send the bare same-site origin.
       link.referrerPolicy=area?'no-referrer':'origin'
       card.append(link)
+      const detail=text('details','result-info','')
+      const line=document.createElement('summary')
+      line.title='説明を拡大・折りたたみ'
       if(a.headline && normalize(a.headline)!==normalize(title) &&
          normalize(a.headline)!==normalize(a.summary))
-        card.append(text('p','result-headline',a.headline))
-      card.append(text('p','result-summary',a.summary))
-      if(a.age)card.append(text('small','result-summary','対象年齢の目安　'+a.age))
+        line.append(text('span','result-headline',a.headline))
+      if(a.summary)line.append(text('span','result-summary',a.summary))
+      if(a.age)line.append(text('span','result-age','対象年齢の目安　'+a.age))
+      if(line.childElementCount){detail.append(line);card.append(detail)}
       fragment.append(card)
       shown++
     }

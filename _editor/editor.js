@@ -29,7 +29,7 @@ function setup(){
     alt:'画像の説明（読み上げ用・公開時必須）',caption:'画像下の説明文（任意）'}
   const domains=['健康・生活','運動・感覚','認知・行動','言語・コミュニケーション','人間関係・社会性']
   const files=new Map()
-  let entry,home=false,changed=false,busy=false,timer,insertAt,replacing
+  let entry,home=false,changed=false,busy=false,timer,insertAt,replacing,asLead
   const msg=(text,bad=false)=>{
     clearTimeout(timer)
     const out=$('#notice')
@@ -324,10 +324,11 @@ function setup(){
     status()
   }
   function choose(index){insertAt=index;$('#choose').showModal()}
-  function file(index,replace){
+  function file(index,replace,lead=false){
     if(!replace&&entry.doc.blocks.filter(b=>b.type==='image').length>=8)return msg('1記事につき画像は8枚までです。',true)
     insertAt=index
     replacing=replace
+    asLead=lead
     $('#file').value=''
     $('#file').click()
   }
@@ -342,7 +343,12 @@ function setup(){
   function blocks(active){
     const parent=$('#blocks')
     parent.replaceChildren()
-    const arr=entry.doc.blocks
+    const arr=entry.doc.blocks,leadCard=$('#lead-card')
+    const hasLead=!!arr[0]?.lead
+    leadCard.replaceChildren()
+    $('#first-image').hidden=hasLead
+    $('#lead-help').textContent=hasLead?'タイトルの上に表示します。差し替え後は説明文も確認してください。':
+      'タイトルの上に表示します。JPEG・PNG・WebP（20 MB以内）をここにドロップしても追加できます。'
     for(const [i,b] of arr.entries()){
       const card=el('section','block')
       card.dataset.type=b.type
@@ -350,7 +356,7 @@ function setup(){
       const move=j=>{arr.splice(j,0,arr.splice(i,1)[0]);mark();blocks(j)}
       const ctrl=el('div','row split ctrl'),actions=el('div','row')
       const up=button('↑',()=>move(i-1),'','上へ移動'),down=button('↓',()=>move(i+1),'','下へ移動')
-      up.disabled=i===0
+      up.disabled=i===(hasLead?1:0)
       down.disabled=i===arr.length-1
       actions.append(up,down,button('＋',()=>choose(i+1),'','直後に追加'),button('外す',()=>{
         if(!confirm('この'+name+'を編集欄から外しますか？'))return
@@ -358,13 +364,30 @@ function setup(){
         mark()
         blocks()
       },'danger'))
-      ctrl.append(el('strong','',name),actions)
-      card.append(ctrl)
+      if(!b.lead){
+        ctrl.append(el('strong','',name),actions)
+        card.append(ctrl)
+      }
       if(b.type==='image'){
         const img=el('img')
         img.src=files.get(b.id)?.url||'/admin/media/'+b.id
         img.alt=b.alt||'添付した画像'
-        card.append(img,button('画像を差し替え',()=>file(i,true)))
+        card.append(img)
+        if(b.lead){
+          const tools=el('div','row ctrl')
+          tools.append(button('先頭画像を差し替え',()=>file(0,true,true)),
+            button('本文へ移す',()=>{delete b.lead;mark();blocks(0)}),
+            button('外す',()=>{
+              if(!confirm('先頭画像を編集欄から外しますか？'))return
+              arr.shift();mark();blocks();$('#first-image').focus()
+            },'danger','先頭画像を外す'))
+          card.append(tools)
+        }else{
+          const tools=el('div','row ctrl')
+          tools.append(button('画像を差し替え',()=>file(i,true)))
+          if(!hasLead)tools.append(button('先頭画像にする',()=>{b.lead=true;move(0)}))
+          card.append(tools)
+        }
       }
       for(const k of fields[b.type]){
         const multi=['text','after','items'].includes(k)&&!['heading','subheading'].includes(b.type)
@@ -372,9 +395,10 @@ function setup(){
         field(card,b,k,fields[b.type].length===1&&k==='text'?'':label,multi,k==='href'?2048:multi?16000:300)
         if(fields[b.type].length===1&&k==='text')card.lastChild.lastChild.setAttribute('aria-label',name)
       }
-      parent.append(card)
+      const target=b.lead?leadCard:parent
+      target.append(card)
+      if(i===active)card.scrollIntoView({block:'center'})
     }
-    if(active!==undefined)parent.children[active]?.scrollIntoView({block:'center'})
     const used=new Set(arr.filter(b=>b.type==='image').map(b=>b.id))
     const budget=$('#image-budget')
     const bytes=Array.from(used).reduce((sum,id)=>sum+(files.get(id)?.size||entry.sizes?.[id]||0),0)
@@ -386,7 +410,7 @@ function setup(){
     if(!used.has(entry.doc.cover))delete entry.doc.cover
     cover.replaceChildren(option('','先頭の画像を使う'))
     let n=0
-    for(const id of used)cover.append(option(id,'本文の画像 '+(++n)+' 枚目'))
+    for(const id of used)cover.append(option(id,hasLead&&id===arr[0].id?'記事の先頭画像':'本文の画像 '+(++n)+' 枚目'))
     cover.value=entry.doc.cover||''
     cover.onchange=()=>{
       if(cover.value)entry.doc.cover=cover.value
@@ -424,17 +448,34 @@ function setup(){
       throw Error('画像を縮小できませんでした。別の画像をお試しください。')
     }finally{URL.revokeObjectURL(url)}
   }
-  $('#file').onchange=()=>run(async()=>{
-    const input=$('#file').files[0]
+  function attach(input,index,replace,lead){
     if(!input)return
-    const blob=await resize(input)
-    const id=uid()
-    files.set(id,{blob,size:blob.size,url:URL.createObjectURL(blob)})
-    const arr=entry.doc.blocks,old=replacing?arr[insertAt]:null
-    if(old&&old.id===entry.doc.cover)entry.doc.cover=id
-    arr.splice(insertAt,replacing?1:0,{type:'image',id,alt:old?.alt||'',caption:old?.caption||''})
-    mark();blocks(insertAt)
-  })
+    const arr=entry.doc.blocks
+    if(!replace&&arr.filter(b=>b.type==='image').length>=8)return msg('1記事につき画像は8枚までです。',true)
+    if(lead && !!arr[0]?.lead!==replace)return msg('先頭画像は1枚までです。差し替えボタンを使ってください。',true)
+    return run(async()=>{
+      const blob=await resize(input)
+      const id=uid()
+      files.set(id,{blob,size:blob.size,url:URL.createObjectURL(blob)})
+      const old=replace?arr[index]:null
+      if(old&&old.id===entry.doc.cover)entry.doc.cover=id
+      const block={type:'image',id,alt:old?.alt||'',caption:old?.caption||''}
+      if(lead)block.lead=true
+      arr.splice(index,replace?1:0,block)
+      mark();blocks(index)
+    })
+  }
+  $('#file').onchange=()=>attach($('#file').files[0],insertAt,replacing,asLead)
+  const drop=$('#lead')
+  drop.ondragover=e=>{e.preventDefault();if(!entry.doc.blocks[0]?.lead)drop.classList.add('over')}
+  drop.ondragleave=()=>drop.classList.remove('over')
+  drop.ondrop=e=>{
+    e.preventDefault()
+    drop.classList.remove('over')
+    const files=e.dataTransfer.files
+    if(files.length!==1)return msg('先頭画像は1枚だけ選んでください。',true)
+    attach(files[0],0,false,true)
+  }
   function save(action){
     if(!home&&!entry.doc.title.trim()){
       $('#title').focus();return msg('記事タイトルを入力してください。',true)
@@ -527,7 +568,7 @@ function setup(){
   })
   $('#close').onclick=()=>$('#view').close()
   $('#narrow').onclick=()=>{$('#narrow').textContent=frame.classList.toggle('narrow')?'通常幅':'スマホ幅'}
-  $('#first-image').onclick=()=>file(0,false)
+  $('#first-image').onclick=()=>file(0,false,true)
   $('#save').onclick=()=>save('draft')
   $('#publish').onclick=()=>save('publish')
   $('#unpublish').onclick=()=>save('unpublish')
@@ -539,6 +580,7 @@ function setup(){
   for(const [type,title] of Object.entries(types))$('#types').append(button(title,()=>{$('#choose').close();insert(type,insertAt)}))
   $('#cancel').onclick=()=>$('#choose').close()
   $('#add').append(button('＋ 本文',()=>insert('paragraph',entry.doc.blocks.length)),
+    button('＋ 見出し',()=>insert('heading',entry.doc.blocks.length)),
     button('＋ 画像',()=>file(entry.doc.blocks.length,false)),button('＋ その他',()=>choose(entry.doc.blocks.length)))
   const leave=()=>!changed||confirm('保存していない変更を破棄しますか？')
   $('#back').onclick=()=>{if(leave())dashboard()}

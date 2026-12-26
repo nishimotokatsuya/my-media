@@ -33,7 +33,7 @@ export function homeHTML(site,preview=false) {
 }
 export function articleHTML(site,doc,preview=false,slug='') {
   const name=esc(site.name),title=esc(doc.title)
-  let out='',section=false,group=false,headings=0
+  let out='',lead='',section=false,group=false,headings=0
   function closeAbilities(){if(group) out+='</div>'; group=false}
   function closeSection(){closeAbilities(); if(section) out+='</section>'; section=false}
   for(const b of doc.blocks){
@@ -63,10 +63,14 @@ export function articleHTML(site,doc,preview=false,slug='') {
         break
       case 'tips':out+='<div class="tips">'+items(b.items)+'</div>';break
       case 'caution':closeSection(); out+='<aside class="caution">'+lines(b.text)+'</aside>';break
-      case 'image':
-        out+='<figure><img decoding="async" loading="lazy" src="'+(preview?'/admin':'')+'/media/'+b.id+
+      case 'image': {
+        const figure=(b.lead?'<figure class="lead-image">':'<figure>')+
+          '<img decoding="async" loading="'+(b.lead?'eager':'lazy')+'" src="'+(preview?'/admin':'')+'/media/'+b.id+
           '" alt="'+esc(b.alt)+'">'+(b.caption?'<figcaption>'+esc(b.caption)+'</figcaption>':'')+'</figure>'
+        if(b.lead)lead=figure
+        else out+=figure
         break
+      }
     }
   }
   closeSection()
@@ -84,10 +88,10 @@ export function articleHTML(site,doc,preview=false,slug='') {
     (preview?'':metadata(site.name,doc.title,doc.summary,slug,doc.blocks.find(b=>b.type==='image'&&b.id===doc.cover)||doc.blocks.find(b=>b.type==='image'),doc))+
     '<style>'+assets.articleStyle+
     'main,.tag-list li{overflow-wrap:anywhere}.tag-list a{color:inherit;text-decoration:none}.tag-list a:hover{text-decoration:underline}'+
-    'figure{margin:22px 0}figure img{display:block;max-width:100%;height:auto;margin:auto;border-radius:12px}figcaption{text-align:center;color:var(--muted);font-size:.88rem;margin-top:6px}</style></head>'+
+    '.lead-image img{max-height:min(55vh,510px);object-fit:contain}figure{margin:22px 0}figure img{display:block;max-width:100%;height:auto;margin:auto;border-radius:12px}figcaption{text-align:center;color:var(--muted);font-size:.88rem;margin-top:6px}</style></head>'+
     '<body><header class="site-header"><div class="header-inner"><a class="site-name" href="/index.html">'+name+'</a></div></header>'+
     '<main><nav class="breadcrumb" aria-label="パンくずリスト"><a href="/index.html">トップページ</a> ＞ '+title+'</nav>'+
-    '<article><header class="article-heading"><h1>'+title+'</h1>'+
+    '<article>'+lead+'<header class="article-heading"><h1>'+title+'</h1>'+
     (doc.age?'<p>対象年齢の目安　'+esc(doc.age)+'</p>':'')+
     (doc.modifiedAt?'<p>更新日　'+new Date(doc.modifiedAt+9*3600000).toISOString().slice(0,10)+'</p>':'')+
     '</header>'+out+

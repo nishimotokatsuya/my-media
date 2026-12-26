@@ -27,9 +27,13 @@ export function validate(doc,home,live){
   check(doc && typeof doc==='object','内容を確認してください。')
   if(home) return Object.fromEntries(Object.keys(defaults).map(k=>[k,str(doc[k],k==='description'||k==='note'?250:50,true)]))
   check(Array.isArray(doc.blocks)&&doc.blocks.length<=160,'記事のブロックは160個までです。')
-  const blocks=doc.blocks.map(b=>{
+  const blocks=doc.blocks.map((b,index)=>{
     check(b&&typeof b.type==='string'&&Object.hasOwn(fields,b.type),'未対応の項目があります。')
     const block={type:b.type}
+    if(b.lead!==undefined){
+      check(b.lead===true && index===0 && b.type==='image','先頭画像は記事の一番上に1枚だけ指定してください。')
+      block.lead=true
+    }
     for(const k of fields[b.type]){
       const limit=k==='href'?2048:['text','items','after'].includes(k)?16000:300
       block[k]=str(b[k],limit,live && (['label','alt'].includes(k) ||

@@ -67,12 +67,21 @@
       <div>
         <section id="home-fields" class="card" hidden></section>
         <section id="content" class="card">
+          <section id="lead" aria-labelledby="lead-title">
+            <div class="row split"><h2 id="lead-title">記事の先頭画像</h2><span class="muted">任意・1枚</span></div>
+            <button id="first-image" type="button" aria-describedby="lead-help">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="18" rx="3"/><circle cx="8" cy="9" r="2"/><path d="m3 18 5-4 3 2 5-6 6 7"/></svg>
+              <span>先頭画像を選ぶ</span>
+            </button>
+            <div id="lead-card"></div>
+            <p id="lead-help" class="muted">タイトルの上に表示します。JPEG・PNG・WebP（20 MB以内）をここにドロップしても追加できます。</p>
+          </section>
           <label>記事タイトル<input id="title" maxlength="150" placeholder="困りごとをひとことで"></label>
-          <div class="row split body-head"><h2>本文</h2><button id="first-image" class="quiet">＋ 先頭に画像を追加</button></div>
+          <h2 class="body-head">本文</h2>
           <div id="blocks"></div>
           <div id="add" class="row"></div>
           <p id="image-budget" class="muted" role="status" hidden></p>
-          <p class="muted">画像はJPEG・PNG・WebPを1記事に8枚まで。保存用に縮小し、元の位置情報は引き継ぎません。公開してよい画像だけを選んでください。</p>
+          <p class="muted">先頭画像を含めて1記事に8枚まで。保存用に縮小し、元の位置情報は引き継ぎません。公開してよい画像だけを選んでください。</p>
         </section>
       </div>
       <aside>
@@ -101,7 +110,7 @@
             <p class="muted" id="topic-hint" hidden></p>
             <label>対象年齢の目安（候補記事は公開時必須）<select id="age"><option value="">指定しない</option></select></label>
             <label>カテゴリー（任意）<input id="category" maxlength="60" placeholder="記事を整理するための分類名"></label>
-            <label id="cover-label" hidden>共有用のアイキャッチ画像<select id="cover"></select></label>
+            <label id="cover-label" hidden>共有リンク用の画像<select id="cover"></select></label>
             <label>関連キーワード<input id="keywords" placeholder="例　着替え、両手の協調"></label>
             <label>検索用の関連語<input id="related" placeholder="例　服の着脱、ぼたん"></label>
             <p class="muted">「、」で区切ります。検索用の関連語は記事本文に表示されませんが、公開後は検索データに含まれます。個人情報は入力しないでください。</p>

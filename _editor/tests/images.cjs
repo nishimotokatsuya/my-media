@@ -66,6 +66,52 @@ async function test(){
     assert.equal(await read(unused),unused,'Preserve unrelated stored images')
     assert.equal(await read(doc.cover),doc.cover)
     console.log('JPEG/WebP dimensions, 8 uploads, retained published files and exact removal confirmation passed.')
+    // A lead is opt-in. Existing inline images stay inline, including at block 0.
+    const slug='post-'+'c'.repeat(20)
+    const id='a'.repeat(32),id2='b'.repeat(32)
+    const lead={type:'image',id,lead:true,alt:'先頭の図 & 例',caption:'先頭の説明'}
+    const inline={type:'image',id:id2,alt:'本文中の図',caption:''}
+    const text={type:'paragraph',text:'確認用の本文'}
+    const d={title:'先頭画像の確認',headline:'概要',summary:'表示確認',areas:['健康・生活'],keywords:[],related:[],blocks:[lead,text,inline]}
+    const {validate}=await import('../validate.mjs')
+    for(const blocks of [[text,lead],[lead,{...inline,lead:true}],[{...text,lead:true}],[{...lead,lead:'1'}]])
+      assert.throws(()=>validate({...d,blocks},false,false),/先頭画像/)
+    assert.throws(()=>validate({...d,blocks:[lead]},false,true),/本文/)
+    const send=async (version,action,doc=d,removeImages=[])=>{
+      const body=new FormData()
+      body.set('entry',JSON.stringify({reviewed:true,slug,version,action,doc,removeImages}))
+      if(!version)for(const key of [id,id2])body.set(key,new Blob([image],{type:'image/jpeg'}),'photo.jpg')
+      return (await fetch(origin+'/admin/save',{method:'POST',headers,body})).status
+    }
+    const show=async doc=>(await (await fetch(origin+'/admin/preview',{method:'POST',headers,body:JSON.stringify({slug,doc})})).json()).html
+    const current=async()=>await (await fetch(origin+'/'+slug+'.html')).text()
+    const checkLead=(html,prefix)=>{
+      assert.ok(html.includes('<article><figure class="lead-image"><img decoding="async" loading="eager" src="'+prefix+'/media/'+id+'" alt="先頭の図 &amp; 例">'))
+      assert.ok(html.includes('<figcaption>先頭の説明</figcaption></figure><header class="article-heading"><h1>'))
+      assert.equal(html.match(/<figure/g).length,2)
+      assert.ok(html.indexOf('/media/'+id2)>html.indexOf('<h1>'))
+    }
+    assert.doesNotMatch(await show({...d,blocks:[inline,text]}),/<figure class="lead-image"/)
+    checkLead(await show(d),'/admin')
+    assert.equal(await send(0,'draft'),200)
+    const edit=await (await fetch(origin+'/admin/edit/'+slug,{headers})).json()
+    assert.equal(edit.doc.blocks[0].lead,true)
+    const readImage=async()=> (await fetch(origin+'/media/'+id)).status
+    assert.equal(await readImage(),404)
+    assert.equal(await send(1,'publish',{...d,blocks:[{...lead,alt:''},text,inline]}),400)
+    assert.equal(await send(1,'publish'),200)
+    checkLead(await current(),'')
+    assert.equal(await readImage(),200)
+    const changed={...d,blocks:[{...inline,lead:true},text]}
+    assert.equal(await send(2,'draft',changed),200)
+    checkLead(await current(),'')
+    assert.equal(await send(3,'publish',changed),409)
+    assert.equal(await send(3,'publish',changed,[id]),200)
+    assert.equal(await readImage(),404)
+    assert.ok((await current()).includes('<article><figure class="lead-image"><img decoding="async" loading="eager" src="/media/'+id2+'"'))
+    assert.equal(await send(4,'unpublish',changed),200)
+    assert.equal((await fetch(origin+'/media/'+id2)).status,404)
+    console.log('Single lead, preview, alt, draft, publish, replacement and withdrawal passed.')
   }finally{await mf.dispose()}
 }
 test().catch(e=>{console.error(e);process.exitCode=1})

@@ -56,7 +56,21 @@ aside .card{margin-bottom:16px}
 .list p{font-weight:600;font-size:17px}
 .list>.muted{padding:20px 0;margin:0}
 #content #title{font-size:20px;font-weight:650}
-.body-head{margin-top:15px}
+.body-head{margin-top:22px}
+#lead{margin-bottom:18px}
+#lead .muted{margin:0}
+#lead-help{padding-top:7px}
+#first-image{display:flex;align-items:center;justify-content:center;gap:10px;color:var(--blue);width:100%;padding:22px 8px;border:1.5px dashed #86aab8;background:#f3f9fc;margin-top:9px}
+#first-image:hover,#lead.over #first-image{background:#e1f0f7;border-color:var(--blue)}
+#lead .block{margin:8px 0 0}
+#lead img{margin-top:0;max-height:240px}
+#lead .row{flex-wrap:wrap}
+#lead .ctrl{gap:8px}
+#lead .ctrl button{min-height:40px;font-size:14px}
+#blocks .block[data-type=paragraph] textarea{min-height:132px;line-height:1.85}
+#add button{padding-inline:9px}
+.list article p{text-decoration:underline;text-underline-offset:.2em;text-decoration-color:var(--blue);text-decoration-thickness:.08em}
+#edit .card label{overflow-wrap:anywhere}
 @media(min-width:841px){
   #edit>.titlebar{position:sticky;top:0;background:#f5f8f9;z-index:2;padding:12px 0;margin:13px 0 8px}
   .columns input,.columns textarea{scroll-margin-top:130px}
