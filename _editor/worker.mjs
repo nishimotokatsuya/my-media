@@ -1,7 +1,7 @@
 import assets from './.build/assets.mjs'
 import terms from './.build/terms.mjs'
 import {enrich} from './dictionary.mjs'
-import {listing, slugOK, imageId} from './model.mjs'
+import {listing, slugOK, imageId, normalize, domains} from './model.mjs'
 import {homeHTML, articleHTML, siteRoot} from './render.mjs'
 import {Problem, validate, check, picture} from './validate.mjs'
 
@@ -139,25 +139,69 @@ async function siteData(db){
   const row=await db.prepare("SELECT published FROM entries WHERE slug='home'").first()
   return JSON.parse(row.published)
 }
-// Only called after session validation. Do not load drafts, image bodies or
-// complete search indices into the article list. Counts are never public.
-async function dashboard(db){
-  const fields=`SELECT e.slug,json_extract(e.draft,'$.title') title,
-    json_extract(e.published,'$.title') liveTitle,json_extract(e.draft,'$.areas') areas,
-    e.published IS NOT NULL AS live,e.dirty,e.updated`
-  const where=" WHERE e.slug!='home' ORDER BY e.updated DESC,e.slug"
-  let rows,counts=true
-  try{
-    rows=(await db.prepare(fields+`,COALESCE(a.web_opens,0) web,COALESCE(a.search_opens,0) search
-      FROM entries e LEFT JOIN article_opens a ON e.slug=a.slug`+where).all()).results
-  }catch{
-    // Preserve editing during a staged migration. Unknown counts are not zero.
-    counts=false
-    rows=(await db.prepare(fields+' FROM entries e'+where).all()).results
+// Titles remain in the body of authenticated requests, never in URLs or logs.
+// SQLite lower() cannot reproduce NFKC and kana matching. Read just the titles
+// for text searches, then fetch the requested page with bound article IDs.
+const titles="e.slug,json_extract(e.draft,'$.title') title,json_extract(e.published,'$.title') liveTitle"
+async function matching(db,q,exclude){
+  const {results}=await db.prepare("SELECT "+titles+" FROM entries e WHERE e.slug!='home'").all()
+  return results.filter(a=>a.slug!==exclude && [a.title,a.liveTitle,...(exclude?[]:[a.slug])].some(t=>{
+    if(!t)return false
+    const key=normalize(t)
+    return exclude?key===q:key.includes(q)
+  })).map(a=>a.slug)
+}
+async function dashboard(db,params={}){
+  check(params&&typeof params==='object','絞り込み条件を確認してください。')
+  const {page=1,mode='',area='',topic='',sort='updated',q='',includeTopics=true,duplicateOf}=params
+  check(typeof q==='string'&&q.length<=300,'検索する言葉は300文字までです。')
+  const query=normalize(q)
+  if(duplicateOf!==undefined){
+    check(typeof duplicateOf==='string'&&slugOK.test(duplicateOf)&&query,'記事を確認してください。')
+    return json({duplicate:(await matching(db,query,duplicateOf)).length>0})
   }
+  const states={original:"e.slug='button-support'",draft:'e.published IS NULL',live:'e.published IS NOT NULL',
+    changed:'e.published IS NOT NULL AND e.dirty=1'}
+  check(Number.isSafeInteger(page)&&page>=1&&page<=1000000 &&
+    (mode===''||typeof mode==='string'&&Object.hasOwn(states,mode)) &&
+    (area===''||domains.includes(area)) && (topic===''||topic==='none'||terms.has(topic)) &&
+    ['updated','popular'].includes(sort),'絞り込み条件を確認してください。')
+  const filters=["e.slug!='home'"],args=[]
+  if(mode)filters.push(states[mode])
+  if(area){filters.push("EXISTS (SELECT 1 FROM json_each(e.draft,'$.areas') WHERE value=?)");args.push(area)}
+  if(topic==='none')filters.push("json_extract(e.draft,'$.topic') IS NULL")
+  else if(topic){filters.push("json_extract(e.draft,'$.topic')=?");args.push(topic)}
+  if(query){
+    filters.push("e.slug IN (SELECT value FROM json_each(?))")
+    args.push(JSON.stringify(await matching(db,query)))
+  }
+  const where=' WHERE '+filters.join(' AND ')
+  const size=20
+  const stmt=sql=>args.length?db.prepare(sql).bind(...args):db.prepare(sql)
+  const summary=db.prepare("SELECT count(*) AS total,count(published) AS live FROM entries WHERE slug NOT IN ('home','button-support')")
+  const total=stmt('SELECT count(*) AS n FROM entries e'+where)
+  const fields=`SELECT ${titles},json_extract(e.draft,'$.areas') areas,
+    e.published IS NOT NULL AS live,e.dirty,e.updated`
+  const read=(counts,offset)=>{
+    const from=counts?`,COALESCE(a.web_opens,0) web,COALESCE(a.search_opens,0) search
+      FROM entries e LEFT JOIN article_opens a ON e.slug=a.slug`:' FROM entries e'
+    const order=counts&&sort==='popular'?'COALESCE(a.web_opens+a.search_opens,0) DESC,':''
+    return db.prepare(fields+from+where+' ORDER BY '+order+'e.updated DESC,e.slug LIMIT ? OFFSET ?')
+      .bind(...args,size,offset)
+  }
+  const batch=counts=>db.batch([summary,total,read(counts,(page-1)*size)])
+  let data,counts=true
+  try{data=await batch(true)}catch{
+    // Missing counter table during a staged release: never invent zeroes.
+    counts=false
+    data=await batch(false)
+  }
+  const overview=data[0].results[0],matched=data[1].results[0].n
+  const current=Math.min(page,Math.max(1,Math.ceil(matched/size)))
+  const rows=current===page?data[2].results:(await read(counts,(current-1)*size).all()).results
   const articles=rows.map(r=>({...r,areas:JSON.parse(r.areas||'[]')}))
-  const topics=Array.from(terms.values(),({id,title,area})=>({id,title,area}))
-  return json({articles,counts,topics,name:(await siteData(db)).name})
+  const topics=includeTopics?Array.from(terms.values(),({id,title,area})=>({id,title,area})):undefined
+  return json({articles,counts,topics,overview,matched,page:current,size,name:(await siteData(db)).name})
 }
 async function admin(req,env,path){
   const db=env.DB,post=req.method==='POST'
@@ -178,6 +222,7 @@ async function admin(req,env,path){
       await db.prepare('DELETE FROM sessions WHERE id=?').bind(auth.id).run()
       return json({ok:true},200,cookie('',0))
     }
+    if(path==='/admin/list')return dashboard(db,await req.json())
     if(path==='/admin/save')return save(req,db)
     if(path==='/admin/preview'){
       const data=await req.json()

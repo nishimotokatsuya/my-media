@@ -26,7 +26,7 @@
       <button id="settings" class="quiet">サイトの文言を編集</button>
     </div>
     <div class="filter">
-      <input type="search" id="filter" aria-label="タイトルや記事IDで検索" placeholder="タイトルや記事IDで検索">
+      <input type="search" id="filter" maxlength="300" aria-label="タイトルや記事IDで検索" placeholder="タイトルや記事IDで検索">
       <select id="filter-state" aria-label="公開状態">
         <option value="">すべての状態</option>
         <option value="draft">下書きのみ</option>
@@ -35,18 +35,22 @@
         <option value="original">既存ページ</option>
       </select>
       <select id="filter-area" aria-label="編集中の領域"><option value="">すべての領域</option></select>
+      <select id="filter-topic" aria-label="編集中のテーマ" hidden>
+        <option value="">すべてのテーマ</option>
+        <option value="none">テーマ未設定</option>
+      </select>
       <select id="sort" aria-label="並び順">
         <option value="updated">更新が新しい順</option>
         <option value="popular">閲覧数が多い順</option>
       </select>
     </div>
-    <div class="row split result-info"><span id="total" role="status"></span><button id="clear" class="quiet">絞り込みを解除</button></div>
+    <div class="row split result-info"><span id="total" role="status"></span><button id="clear" hidden class="quiet">絞り込みを解除</button></div>
     <div class="card list" id="list"></div>
     <nav class="row pages" aria-label="記事一覧のページ" id="pages" hidden>
       <button id="prev">前へ</button><span id="page"></span><button id="next">次へ</button>
     </nav>
     <p class="muted" id="count-note"></p>
-    <p class="muted">領域は下書きの内容で絞り込みます。既存ページは記事数に含めず、一覧から確認・編集できます。</p>
+    <p class="muted">領域とテーマは下書きの内容で絞り込みます。既存ページは記事数に含めず、一覧から確認・編集できます。</p>
     <p class="muted">下書きは管理画面だけに表示されます。公開中の記事を開いても、更新を公開するまで読者には元の記事が表示されます。</p>
     <p class="muted">30分間操作しないと画面がロックされます。作業を中断するときは、下書きを保存してからログアウトしてください。</p>
   </section>

@@ -29,7 +29,7 @@ function setup(){
     alt:'画像の説明（読み上げ用・公開時必須）',caption:'画像下の説明文（任意）'}
   const domains=['健康・生活','運動・感覚','認知・行動','言語・コミュニケーション','人間関係・社会性']
   const files=new Map()
-  let entry,home=false,changed=false,busy=false,all=[],timer,insertAt,replacing
+  let entry,home=false,changed=false,busy=false,timer,insertAt,replacing
   const msg=(text,bad=false)=>{
     clearTimeout(timer)
     const out=$('#notice')
@@ -51,42 +51,41 @@ function setup(){
   }
   function state(live,dirty){return live?(dirty?'公開中・下書きあり':'公開中'):'下書き'}
   function color(live,dirty){return live?(dirty?'blue':'green'):''}
-  const pageSize=20
-  let page=1,counts=false,topics=[]
+  let page=1,counts=false,topics=[],loaded=false,request=0,debounce
   const original=a=>a.slug==='button-support'
   const views=a=>a.web+a.search
   const num=n=>n.toLocaleString('ja-JP')
-  function list(){
-    const q=normalize($('#filter').value),mode=$('#filter-state').value,area=$('#filter-area').value
-    const matches=all.filter(a=>{
-      if(mode==='original'&&!original(a))return false
-      if(mode==='draft'&&a.live)return false
-      if(mode==='live'&&!a.live)return false
-      if(mode==='changed'&&!(a.live&&a.dirty))return false
-      if(area&&!a.areas.includes(area))return false
-      return !q||[a.title,a.liveTitle,a.slug].some(t=>t&&normalize(t).includes(q))
-    })
-    if(counts&&$('#sort').value==='popular')matches.sort((a,b)=>views(b)-views(a))
-    const articles=all.filter(a=>!original(a)),live=articles.filter(a=>a.live).length
-    $('#overview').textContent='記事 '+num(articles.length)+'件　公開中 '+num(live)+'件　下書きのみ '+num(articles.length-live)+'件'
-    const max=Math.max(1,Math.ceil(matches.length/pageSize))
-    page=Math.max(1,Math.min(page,max))
-    const start=(page-1)*pageSize
-    $('#total').textContent=matches.length?'一覧 '+num(matches.length)+'件中 '+num(start+1)+'〜'+num(Math.min(start+pageSize,matches.length))+'件':'一覧 0件'
+  function list(data){
+    const {articles,overview,matched,size}=data
+    page=data.page
+    counts=data.counts
+    if(data.topics){
+      topics=data.topics
+      loaded=true
+      const select=$('#filter-topic')
+      select.hidden=!topics.length
+      for(const t of topics)select.append(option(t.id,t.id+'　'+t.title))
+    }
+    $('#sort').disabled=!counts
+    if(!counts)$('#sort').value='updated'
+    $('#count-note').textContent=counts?'閲覧数は集計開始後の概数です。外部・直接とサイト内検索から記事を開いた回数を合計します。領域一覧からの閲覧とプレビューは含みません。':'閲覧数を取得できません。記事の編集は続けられます。'
+    $('#brand').textContent=data.name
+    $('#overview').textContent='記事 '+num(overview.total)+'件　公開中 '+num(overview.live)+'件　下書きのみ '+num(overview.total-overview.live)+'件'
+    const max=Math.max(1,Math.ceil(matched/size)),start=(page-1)*size
+    $('#total').textContent=matched?'一覧 '+num(matched)+'件中 '+num(start+1)+'〜'+num(start+articles.length)+'件':'一覧 0件'
     $('#pages').hidden=max===1
     $('#page').textContent=page+' / '+max
     $('#prev').disabled=page===1
     $('#next').disabled=page===max
-    $('#clear').hidden=!q&&!mode&&!area
     const dest=$('#list')
     dest.replaceChildren()
-    if(!articles.length&&!q&&!mode&&!area){
+    if(!overview.total&&$('#clear').hidden){
       const empty=el('div','empty')
       empty.append(el('h2','','最初の記事を書いてみましょう'),
         el('p','muted','「＋ 新しい記事」から始めます。タイトルだけでも下書き保存でき、公開するまで読者には見えません。'))
       dest.append(empty)
     }
-    for(const a of matches.slice(start,start+pageSize)){
+    for(const a of articles){
       const item=el('article','row'),words=el('div')
       if(original(a))words.append(el('small','original','既存ページ（記事数の対象外）'))
       words.append(el('p','',a.title))
@@ -99,15 +98,43 @@ function setup(){
     }
     if(!dest.children.length)dest.append(el('p','muted','該当する記事がありません。絞り込みを解除してみてください。'))
   }
-  function refresh(){page=1;list()}
-  function turn(n){page+=n;list();$('#dashboard').scrollIntoView({block:'start'})}
+  function filters(){
+    return {q:$('#filter').value,mode:$('#filter-state').value,area:$('#filter-area').value,topic:$('#filter-topic').value}
+  }
+  async function loadPage(next,id){
+    const params={...filters(),sort:$('#sort').value,page:next,includeTopics:!loaded}
+    const data=await api('list',JSON.stringify(params))
+    if(id!==request)return
+    list(data)
+    $('#list').removeAttribute('aria-busy')
+  }
+  function refresh(next=1,delay=0){
+    clearTimeout(debounce)
+    const id=++request
+    $('#clear').hidden=!Object.values(filters()).some(Boolean)
+    $('#list').setAttribute('aria-busy','true')
+    $('#prev').disabled=$('#next').disabled=true
+    $('#total').textContent='読み込んでいます…'
+    debounce=setTimeout(async()=>{
+      try{await loadPage(next,id)}
+      catch(e){
+        if(id!==request)return
+        $('#list').removeAttribute('aria-busy')
+        $('#total').textContent='一覧を更新できませんでした。'
+        $('#list').replaceChildren(button('再読み込み',()=>refresh(next)))
+        $('#pages').hidden=true
+        msg(e.message,true)
+      }
+    },delay)
+  }
+  function turn(n){refresh(page+n);$('#dashboard').scrollIntoView({block:'start'})}
   function option(id,text){
     const item=el('option','',text);item.value=id;return item
   }
   for(const name of domains)$('#filter-area').append(option(name,name))
-  $('#filter-state').onchange=$('#filter-area').onchange=$('#sort').onchange=refresh
+  $('#filter-state').onchange=$('#filter-area').onchange=$('#filter-topic').onchange=$('#sort').onchange=()=>refresh()
   $('#clear').onclick=()=>{
-    $('#filter').value=$('#filter-state').value=$('#filter-area').value=''
+    $('#filter').value=$('#filter-state').value=$('#filter-area').value=$('#filter-topic').value=''
     refresh()
   }
   $('#prev').onclick=()=>turn(-1)
@@ -143,16 +170,9 @@ function setup(){
   function date(n){return new Date(n).toLocaleString('ja-JP',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Tokyo'})}
   function dashboard(){
     run(async()=>{
-      const data=await api('list')
+      clearTimeout(debounce)
+      await loadPage(page,++request)
       cleanup()
-      all=data.articles
-      topics=data.topics
-      counts=data.counts
-      $('#sort').disabled=!counts
-      if(!counts)$('#sort').value='updated'
-      $('#count-note').textContent=counts?'閲覧数は集計開始後の概数です。外部・直接とサイト内検索から記事を開いた回数を合計します。領域一覧からの閲覧とプレビューは含みません。':'閲覧数を取得できません。記事の編集は続けられます。'
-      $('#brand').textContent=data.name
-      list()
       $('#dashboard').hidden=false
       $('#edit').hidden=true
       changed=false
@@ -356,9 +376,8 @@ function setup(){
       if(action==='publish'){
         let duplicate=false
         if(!home){
-          const title=normalize(doc.title)
-          const {articles}=await api('list')
-          duplicate=articles.some(a=>a.slug!==slug && [a.title,a.liveTitle].some(t=>t&&normalize(t)===title))
+          const check=await api('list',JSON.stringify({q:doc.title,duplicateOf:slug}))
+          duplicate=check.duplicate
         }
         if(!confirm(duplicate?'同じタイトルの別の記事があります。このまま公開しますか？':'現在の編集内容をサイトに公開しますか？'))return
       }
@@ -424,7 +443,7 @@ function setup(){
     button('＋ 画像',()=>file(entry.doc.blocks.length,false)),button('＋ その他',()=>choose(entry.doc.blocks.length)))
   const leave=()=>!changed||confirm('保存していない変更を破棄しますか？')
   $('#back').onclick=()=>{if(leave())dashboard()}
-  $('#filter').oninput=refresh
+  $('#filter').oninput=()=>refresh(1,180)
   $('#new').onclick=()=>open()
   $('#settings').onclick=()=>open('home')
   $('#logout').onclick=()=>{if(leave())run(async()=>{await api('logout','');changed=false;location.replace('/admin/')})}

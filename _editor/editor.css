@@ -125,6 +125,8 @@ select{display:block;width:100%;min-width:0;min-height:46px;border:1px solid #cb
 .dash-info{border-bottom:1px solid var(--line);padding-bottom:10px}
 #overview{font-weight:600;color:var(--ink)}
 .filter{display:grid;grid-template-columns:minmax(185px,1fr) 170px 215px 158px;gap:8px;margin:18px 0 6px}
+.filter:has(#filter-topic:not([hidden])){grid-template-columns:minmax(190px,1fr) 168px 214px minmax(160px,1fr) 156px}
+#filter-topic{text-overflow:ellipsis}
 .filter #filter{margin:0;max-width:none;min-width:0}
 .result-info{margin:6px 0}
 .list small,#topic-label select{display:block;margin-top:5px}
@@ -139,9 +141,9 @@ select{display:block;width:100%;min-width:0;min-height:46px;border:1px solid #cb
 #topic-label{margin-top:16px}
 #topic-hint{overflow-wrap:anywhere}
 #topic{max-width:100%;text-overflow:ellipsis}
-@media(max-width:840px){
-  .filter{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-  .filter #filter,.filter #filter-area{grid-column:1/-1}
+@media(max-width:1040px){
+  .filter,.filter:has(#filter-topic:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .filter #filter,.filter #filter-area,.filter #filter-topic{grid-column:1/-1}
   .filter #sort{grid-column:2;grid-row:2}
   .filter select{font-size:14px;padding-inline:6px}
   .dash-info{gap:2px}
