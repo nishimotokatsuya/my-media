@@ -19,14 +19,14 @@ async function searchRows(run){
     // A previous Worker can return the original object format during rollback.
     const [url,title,headline,summary,body,words,A=[],B=[],age]=Array.isArray(item)?item:
       [item.url,item.title,item.headline,item.summary,item.body,[...item.keywords,...item.related],item.aliases?.A,item.aliases?.B,item.age]
-    return {url,headline,summary,age,title:normalize(title),body:normalize(body),
+    return {url,title,headline,summary,age,titleKey:normalize(title),body:normalize(body),
       words:[headline,summary,...words].map(normalize),A,B}
   })
   index={rows,tag:res.headers.get('ETag')}
   return rows
 }
 function rank(a,q){
-  if(a.title.includes(q))return 3
+  if(a.titleKey.includes(q))return 3
   if(a.body.includes(q))return 2
   if(a.words.some(s=>s.includes(q)))return 1
   if(a.A.includes(q))return 0.8
@@ -78,11 +78,17 @@ function drawCards(matches,area,box){
     const start=shown
     for(const a of matches.slice(start,start+20)){
       const card=text('article','result-item','')
-      const link=text('a','result-title',a.headline)
+      // Keep the published spelling. Older domain responses supplied only a headline.
+      const title=a.title||a.headline
+      const link=text('a','result-title',title)
       link.href=a.url
       // Only search results send the bare same-site origin.
       link.referrerPolicy=area?'no-referrer':'origin'
-      card.append(link,text('p','result-summary',a.summary))
+      card.append(link)
+      if(a.headline && normalize(a.headline)!==normalize(title) &&
+         normalize(a.headline)!==normalize(a.summary))
+        card.append(text('p','result-headline',a.headline))
+      card.append(text('p','result-summary',a.summary))
       if(a.age)card.append(text('small','result-summary','対象年齢の目安　'+a.age))
       fragment.append(card)
       shown++

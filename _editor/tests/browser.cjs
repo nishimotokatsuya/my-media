@@ -71,12 +71,27 @@ async function test(){
     await reader.goto(origin+'/#q='+encodeURIComponent('該当記事がない検索'))
     await reader.getByText('該当する記事はまだありません。別の言葉でも検索してみてください。').waitFor()
     for(const q of ['ボタン','ぼたん','ペグボード','着替え']){
-      assert.deepEqual(await search(q),['ボタンの留め外しに必要な動き'])
+      assert.deepEqual(await search(q),['ボタンの留め外しが難しい'])
       assert.equal(await reader.locator('.result-item .result-summary').count(),1)
-      assert.equal(await reader.locator('.result-item').first().evaluate(e=>e.children.length),2)
+      assert.equal(await reader.locator('.result-headline').innerText(),'ボタンの留め外しに必要な動き')
+      assert.equal(await reader.locator('.result-item').first().evaluate(e=>e.children.length),3)
+      assert.ok(await reader.locator('.result-item').first().evaluate(e=>{
+        const link=getComputedStyle(e.querySelector('.result-title'))
+        return link.textDecorationLine.includes('underline') &&
+          parseFloat(link.fontSize)>parseFloat(getComputedStyle(e.querySelector('.result-headline')).fontSize)
+      }))
     }
     await reader.locator('.result-title').click()
     assert.ok(reader.url().endsWith('/button-support.html'))
+    for(const w of [320,390,768,1366]){
+      await width(reader,w)
+      assert.ok(await reader.evaluate(()=>{
+        const css=s=>getComputedStyle(document.querySelector(s))
+        const size=s=>parseFloat(css(s).fontSize)
+        return css('.article-heading h1').textDecorationLine.includes('underline') &&
+          size('h1')>size('h2') && size('h2')>size('h3') && size('h3')>=size('article p')
+      }))
+    }
     await reader.locator('footer a').click()
     for(let i=0;i<5;i++){
       await reader.locator('.domain-link').nth(i).click()
@@ -184,8 +199,8 @@ async function test(){
     await wait('.block img')
     await save('#publish')
     assert.equal((await fetch(origin+imgPath)).status,200)
-    assert.deepEqual(await search('ボタン'),['ボタンの留め外しに必要な動き','ペグボードを使う手順'])
-    assert.deepEqual(await search('ペグボード'),['ペグボードを使う手順','ボタンの留め外しに必要な動き'])
+    assert.deepEqual(await search('ボタン'),['ボタンの留め外しが難しい','ペグボードの使い方'])
+    assert.deepEqual(await search('ペグボード'),['ペグボードの使い方','ボタンの留め外しが難しい'])
     await reader.locator('.result-title').first().click()
     await reader.locator('figure img').waitFor()
     assert.equal(await reader.locator('figure img').evaluate(e=>e.naturalWidth),1600)
@@ -208,7 +223,7 @@ async function test(){
     assert.equal((await fetch(origin+'/media/'+swapped)).status,404)
     assert.equal((await fetch(origin+imgPath)).status,404)
     assert.equal((await fetch(origin+path)).status,404)
-    assert.deepEqual(await search('ペグボード'),['ボタンの留め外しに必要な動き'])
+    assert.deepEqual(await search('ペグボード'),['ボタンの留め外しが難しい'])
     await click('#back')
     await click('#settings')
     await wait('#home-fields input')

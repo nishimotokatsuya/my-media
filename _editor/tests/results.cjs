@@ -12,7 +12,7 @@ async function test(){
     const url=n=>'/'+slug(n)+'.html'
     const records=[]
     for(let n=1;n<=41;n++){
-      const doc={title:'試験リスト'+n,headline:'見出し'+n,summary:'テスト用',keywords:[],related:[],
+      const doc={title:'試験リスト'+n,headline:(n===40?'試験リスト':'見出し')+n,summary:'テスト用',keywords:[],related:[],
         blocks:[{type:'paragraph',text:'共通の試験語'}],areas:['健康・生活']}
       const raw=JSON.stringify(doc)
       records.push(db.prepare('INSERT INTO entries VALUES (?,1,?,?,?,0,?)')
@@ -34,6 +34,10 @@ async function test(){
     await submit('共通の試験語')
     await more.waitFor()
     assert.equal(await links.count(),20)
+    assert.equal(await links.first().innerText(),'試験リスト41')
+    assert.equal(await links.nth(1).innerText(),'試験リスト40')
+    assert.equal(await p.locator('.result-item').nth(1).locator('.result-headline').count(),0)
+    assert.equal(await p.locator('.result-headline').first().innerText(),'見出し41')
     assert.equal(await more.innerText(),'次の20件を表示（全41件）')
     await more.press('Enter')
     assert.equal(await links.count(),40)
@@ -47,6 +51,9 @@ async function test(){
     await p.locator('.domain-link').first().click()
     await more.waitFor()
     assert.equal(await links.count(),20)
+    const same=p.locator('.result-item').filter({hasText:'試験リスト40'})
+    assert.equal(await same.locator('.result-title').innerText(),'試験リスト40')
+    assert.equal(await same.locator('.result-headline').count(),0)
     assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),320)
     await db.prepare("UPDATE entries SET listing=NULL,published=NULL WHERE slug LIKE 'post-%'").run()
     await submit('共通の試験語')

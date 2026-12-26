@@ -349,20 +349,24 @@ async function articles(db,req){
   const output=(rows,order)=>response('['+rows.map(r=>r.listing).join(',')+']',jsonType,200,{'X-Scope-Order':order})
   if(popular){
     // Domain cards never need body text, even without the ranking table.
-    const cards=ranked=>db.prepare(`SELECT json_object(
-        'url',json_extract(e.listing,'$.url'), 'headline',json_extract(e.listing,'$.headline'),
+    // Keep the existing headline for older clients. Omit the title only when identical.
+    const cards=ranked=>db.prepare(`SELECT json_patch(json_object(
+        'url',json_extract(e.listing,'$.url'),
+        'headline',json_extract(e.listing,'$.headline'),
         'summary',json_extract(e.listing,'$.summary'), 'areas',json_extract(e.listing,'$.areas')
-      ) AS listing,json_extract(e.listing,'$.age') AS age FROM entries e ${ranked?'LEFT JOIN article_opens a ON e.slug=a.slug':''}
+      ),json_object(
+        'title',nullif(json_extract(e.listing,'$.title'),json_extract(e.listing,'$.headline')),
+        'age',json_extract(e.listing,'$.age')
+      )) AS listing FROM entries e ${ranked?'LEFT JOIN article_opens a ON e.slug=a.slug':''}
       WHERE e.listing IS NOT NULL AND e.published IS NOT NULL
       ORDER BY ${ranked?'COALESCE(a.web_opens+a.search_opens,0) DESC,':''}e.updated DESC,e.slug ASC`).all()
-    const includeAge=rows=>rows.map(r=>r.age?{listing:JSON.stringify({...JSON.parse(r.listing),age:r.age})}:r)
     try{
       const {results}=await cards(true)
-      return output(includeAge(results),'popular')
+      return output(results,'popular')
     }catch{
       // Keep lists available across a staged migration or rollback.
       console.warn('Article ranking unavailable. Showing recent articles.')
-      return output(includeAge((await cards(false)).results),'recent')
+      return output((await cards(false)).results,'recent')
     }
   }
   if(params.get('view')==='search')return searchIndex(db,req)
