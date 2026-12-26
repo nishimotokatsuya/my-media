@@ -261,7 +261,25 @@ async function recordOpen(db,slug,source){
       web_opens=web_opens+excluded.web_opens, search_opens=search_opens+excluded.search_opens`)
     .bind(Number(source==='web'),Number(source==='search'),slug).run()
 }
-async function articles(db,popular){
+// Keep the established /articles.json format for existing clients. The search
+// page needs neither areas nor separate labels for the two manual word lists.
+// Validate the exact public representation, including order and dictionary
+// changes. Never reuse it based on a timestamp or row count alone.
+async function searchIndex(results,req){
+  const rows=results.map(row=>{
+    const a=enrich(JSON.parse(row.listing),terms,row.topic)
+    const item=[a.url,a.title,a.headline,a.summary,a.body,[...a.keywords,...a.related]]
+    if(a.aliases)item.push(a.aliases.A,a.aliases.B)
+    return item
+  })
+  const body=JSON.stringify(rows)
+  const tag='W/"'+new Uint8Array(await digest(body)).toBase64()+'"'
+  if(req.headers.get('If-None-Match')===tag)return response(null,jsonType,304,{ETag:tag})
+  return response(body,jsonType,200,{ETag:tag})
+}
+async function articles(db,req){
+  const params=new URL(req.url).searchParams
+  const popular=params.get('order')==='popular'
   const output=(rows,order)=>response('['+rows.map(r=>r.listing).join(',')+']',jsonType,200,{'X-Scope-Order':order})
   if(popular){
     try{
@@ -281,6 +299,7 @@ async function articles(db,popular){
   const expand=!popular&&terms.size>0
   const columns=expand?"listing,json_extract(published,'$.topic') AS topic":"listing"
   const {results}=await db.prepare('SELECT '+columns+' FROM entries WHERE listing IS NOT NULL AND published IS NOT NULL ORDER BY updated DESC,slug ASC').all()
+  if(!popular&&params.get('view')==='search')return searchIndex(results,req)
   if(expand){
     for(const row of results){
       if(!terms.has(row.topic))continue
@@ -307,7 +326,7 @@ async function dispatch(req,env,ctx){
   if(path==='/sitemap.xml')return sitemap(db)
   if(path==='/style.css')return response(assets.legacyCss,'text/css; charset=utf-8')
   if(path==='/search.js')return response(assets.search,'text/javascript; charset=utf-8')
-  if(path==='/articles.json')return articles(db,new URL(req.url).searchParams.get('order')==='popular')
+  if(path==='/articles.json')return articles(db,req)
   if(path.startsWith('/media/'))return media(db,path.slice(7),false)
   const slug=path.slice(1,-5)
   if(path.endsWith('.html')&&slugOK.test(slug)){

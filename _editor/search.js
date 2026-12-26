@@ -4,13 +4,33 @@ const results=document.getElementById('search-results')
 const input=document.getElementById('search-input')
 const areas=new Map(Array.from(document.querySelectorAll('.domain-link'),a=>[a.hash.slice(1),a.querySelector('.domain-name').textContent]))
 const normalize=s=>s.normalize('NFKC').toLocaleLowerCase('ja').replace(/\s+/g,'').replace(/[ぁ-ゖ]/g,c=>String.fromCharCode(c.charCodeAt(0)+96))
+// Only keep the last successful index in this tab. Check the server on every
+// search. An offline or failed request must not display a withdrawn article.
+let index
+async function searchRows(run){
+  const last=index
+  const headers=last?.tag?{'If-None-Match':last.tag}:{}
+  const res=await fetch('/articles.json?view=search',{cache:'no-store',headers})
+  if(res.status===304&&last)return last.rows
+  if(!res.ok)throw Error()
+  const data=await res.json()
+  if(run!==sequence)return []
+  const rows=data.map(item=>{
+    // A previous Worker can return the original object format during rollback.
+    const [url,title,headline,summary,body,words,A=[],B=[]]=Array.isArray(item)?item:
+      [item.url,item.title,item.headline,item.summary,item.body,[...item.keywords,...item.related],item.aliases?.A,item.aliases?.B]
+    return {url,headline,summary,title:normalize(title),body:normalize(body),
+      words:[headline,summary,...words].map(normalize),A,B}
+  })
+  index={rows,tag:res.headers.get('ETag')}
+  return rows
+}
 function rank(a,q){
-  if(normalize(a.title).includes(q)) return 3
-  if(normalize(a.body).includes(q)) return 2
-  if([a.headline,a.summary,...a.keywords,...a.related].some(s=>normalize(s).includes(q)))return 1
-  // Exact aliases only: a short substring of an ambiguous term is too broad.
-  if(a.aliases?.A.includes(q))return 0.8
-  return a.aliases?.B.includes(q)?0.6:0
+  if(a.title.includes(q))return 3
+  if(a.body.includes(q))return 2
+  if(a.words.some(s=>s.includes(q)))return 1
+  if(a.A.includes(q))return 0.8
+  return a.B.includes(q)?0.6:0
 }
 function text(tag,cls,value){
   const el=document.createElement(tag);el.className=cls;el.textContent=value;return el
@@ -28,9 +48,9 @@ async function show(){
   const status=text('p','empty-message','記事を読み込んでいます…')
   results.append(status)
   try{
-    const response=await fetch(area?'/articles.json?order=popular':'/articles.json',{cache:'no-store'})
-    if(!response.ok)throw Error()
-    const rows=await response.json()
+    const response=area?await fetch('/articles.json?order=popular',{cache:'no-store'}):null
+    if(area&&!response.ok)throw Error()
+    const rows=area?await response.json():await searchRows(run)
     if(run!==sequence)return
     const q=normalize(query)
     const matches=area?rows.filter(a=>a.areas.includes(area)):
