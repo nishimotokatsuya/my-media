@@ -35,6 +35,36 @@ function rank(a,q){
 function text(tag,cls,value){
   const el=document.createElement(tag);el.className=cls;el.textContent=value;return el
 }
+// Keep one ordered result set per search. Revealing more cards should not
+// start a second database scan or move focus back to the form.
+function showCards(matches,area){
+  let shown=0
+  const more=text('button','search-button','')
+  more.type='button'
+  function append(){
+    const fragment=document.createDocumentFragment()
+    const start=shown
+    for(const a of matches.slice(start,start+20)){
+      const card=text('article','result-item','')
+      const link=text('a','result-title',a.headline)
+      link.href=a.url
+      // Only search results send the bare same-site origin.
+      link.referrerPolicy=area?'no-referrer':'origin'
+      card.append(link,text('p','result-summary',a.summary))
+      fragment.append(card)
+      shown++
+    }
+    const next=fragment.querySelector('a')
+    if(shown<matches.length){
+      more.textContent='次の'+Math.min(20,matches.length-shown)+'件を表示（全'+matches.length+'件）'
+      fragment.append(more)
+    }else more.remove()
+    results.append(fragment)
+    if(start)next.focus()
+  }
+  more.onclick=append
+  append()
+}
 let sequence=0
 async function show(){
   const run=++sequence,hash=location.hash.slice(1),area=areas.get(hash)
@@ -61,13 +91,7 @@ async function show(){
       status.textContent='よく読まれている順'
     }
     else status.remove()
-    for(const a of matches){
-      const card=text('article','result-item','')
-      const link=text('a','result-title',a.headline); link.href=a.url
-      // Only search results send the bare site origin. Never send a query or path.
-      link.referrerPolicy=area?'no-referrer':'origin'
-      card.append(link,text('p','result-summary',a.summary));results.append(card)
-    }
+    if(matches.length)showCards(matches,area)
   }catch{if(run===sequence)status.textContent='記事を読み込めませんでした。時間をおいて再度お試しください。'}
   results.scrollIntoView({block:'start'})
 }

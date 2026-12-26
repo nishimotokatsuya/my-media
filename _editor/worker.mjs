@@ -294,8 +294,8 @@ async function searchIndex(results,req){
     if(a.aliases)item.push(a.aliases.A,a.aliases.B)
     return item
   })
-  const body=JSON.stringify(rows)
-  const tag='W/"'+new Uint8Array(await digest(body)).toBase64()+'"'
+  const body=new TextEncoder().encode(JSON.stringify(rows))
+  const tag='W/"'+new Uint8Array(await crypto.subtle.digest('SHA-256',body)).toBase64()+'"'
   if(req.headers.get('If-None-Match')===tag)return response(null,jsonType,304,{ETag:tag})
   return response(body,jsonType,200,{ETag:tag})
 }
