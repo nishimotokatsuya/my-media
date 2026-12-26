@@ -15,6 +15,6 @@ export const slugOK = /^(button-support|post-[a-f0-9]{20})$/
 export function listing(slug, doc) {
   const {title,headline,summary,keywords,related,areas}=doc
   const body=doc.blocks.flatMap(b => fields[b.type].filter(k=>k!=='id'&&k!=='href').map(k=>b[k])).join('\n')
-  return {url:'/'+slug+'.html',title,headline,summary,keywords,related,areas,body}
+  return {url:'/'+slug+'.html',title,headline,summary,keywords,related,areas,body,...(doc.age?{age:doc.age}:{})}
 }
 export const normalize=s=>s.normalize('NFKC').toLocaleLowerCase('ja').replace(/\s+/g,'').replace(/[ぁ-ゖ]/g,c=>String.fromCharCode(c.charCodeAt(0)+96))

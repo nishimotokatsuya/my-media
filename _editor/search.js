@@ -17,9 +17,9 @@ async function searchRows(run){
   if(run!==sequence)return []
   const rows=data.map(item=>{
     // A previous Worker can return the original object format during rollback.
-    const [url,title,headline,summary,body,words,A=[],B=[]]=Array.isArray(item)?item:
-      [item.url,item.title,item.headline,item.summary,item.body,[...item.keywords,...item.related],item.aliases?.A,item.aliases?.B]
-    return {url,headline,summary,title:normalize(title),body:normalize(body),
+    const [url,title,headline,summary,body,words,A=[],B=[],age]=Array.isArray(item)?item:
+      [item.url,item.title,item.headline,item.summary,item.body,[...item.keywords,...item.related],item.aliases?.A,item.aliases?.B,item.age]
+    return {url,headline,summary,age,title:normalize(title),body:normalize(body),
       words:[headline,summary,...words].map(normalize),A,B}
   })
   index={rows,tag:res.headers.get('ETag')}
@@ -38,6 +38,38 @@ function text(tag,cls,value){
 // Keep one ordered result set per search. Revealing more cards should not
 // start a second database scan or move focus back to the form.
 function showCards(matches,area){
+  const box=document.createElement('div')
+  if(matches.some(m=>m.age)){
+    const line=text('label','age-filter','対象年齢の目安')
+    const filter=document.createElement('select')
+    const count=text('span','result-summary','')
+    filter.setAttribute('aria-label','対象年齢の目安')
+    count.setAttribute('role','status')
+    for(const label of ['全年齢','1歳','2歳','3歳','4歳','5歳','6歳（就学前）','小学1年生']){
+      const option=document.createElement('option')
+      option.textContent=label;filter.append(option)
+    }
+    const includes=(age,n)=>{
+      if(!n)return true
+      if(!age)return false
+      const [a,b=a]=age.split('～')
+      const index=s=>s==='小学1年生'?7:s==='就学前'?6:parseInt(s,10)
+      return index(a)<=n&&n<=index(b)
+    }
+    filter.onchange=()=>{
+      const subset=matches.filter(m=>includes(m.age,filter.selectedIndex))
+      count.textContent=subset.length+'件'
+      box.replaceChildren()
+      if(subset.length)drawCards(subset,area,box)
+      else box.append(text('p','empty-message','この年齢の記事はまだありません。全年齢をお試しください。'))
+    }
+    line.append(filter,count);results.append(line)
+    count.textContent=matches.length+'件'
+  }
+  results.append(box)
+  drawCards(matches,area,box)
+}
+function drawCards(matches,area,box){
   let shown=0
   const more=text('button','search-button','')
   more.type='button'
@@ -51,6 +83,7 @@ function showCards(matches,area){
       // Only search results send the bare same-site origin.
       link.referrerPolicy=area?'no-referrer':'origin'
       card.append(link,text('p','result-summary',a.summary))
+      if(a.age)card.append(text('small','result-summary','対象年齢の目安　'+a.age))
       fragment.append(card)
       shown++
     }
@@ -59,7 +92,7 @@ function showCards(matches,area){
       more.textContent='次の'+Math.min(20,matches.length-shown)+'件を表示（全'+matches.length+'件）'
       fragment.append(more)
     }else more.remove()
-    results.append(fragment)
+    box.append(fragment)
     if(start)next.focus()
   }
   more.onclick=append
@@ -83,8 +116,16 @@ async function show(){
     const rows=area?await response.json():await searchRows(run)
     if(run!==sequence)return
     const q=normalize(query)
+    // Preserve phrase matches, then find separated words anywhere in the same article.
+    const parts=[...new Set(query.split(/\s+/).map(normalize).filter(Boolean))]
+    function score(a){
+      const exact=rank(a,q)
+      if(exact||parts.length<2)return exact
+      const values=parts.map(part=>rank(a,part))
+      return values.every(Boolean)?Math.min(...values)/10:0
+    }
     const matches=area?rows.filter(a=>a.areas.includes(area)):
-      rows.map(a=>({a,score:rank(a,q)})).filter(r=>r.score).sort((a,b)=>b.score-a.score).map(r=>r.a)
+      rows.map(a=>({a,score:score(a)})).filter(r=>r.score).sort((a,b)=>b.score-a.score).map(r=>r.a)
     if(!matches.length)status.textContent=area?'この領域の記事はまだありません。':'該当する記事はまだありません。別の言葉でも検索してみてください。'
     else if(area&&response.headers.get('X-Scope-Order')==='popular'){
       status.className='result-summary'

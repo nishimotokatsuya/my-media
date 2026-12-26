@@ -19,14 +19,14 @@
   <section id="dashboard">
     <div class="row split titlebar">
       <h1>記事一覧</h1>
-      <button class="primary" id="new">＋ 新しい記事</button>
+      <div class="row create-actions"><button id="from-candidates" hidden>候補から作成</button><button class="primary" id="new">＋ 新しい記事</button></div>
     </div>
     <div class="row split dash-info">
       <p id="overview" aria-live="polite">読み込んでいます…</p>
       <button id="settings" class="quiet">サイトの文言を編集</button>
     </div>
     <div class="filter">
-      <input type="search" id="filter" maxlength="300" aria-label="タイトルや記事IDで検索" placeholder="タイトルや記事IDで検索">
+      <input type="search" id="filter" maxlength="300" aria-label="タイトル、管理番号、記事IDで検索" placeholder="タイトル・管理番号・記事ID">
       <select id="filter-state" aria-label="公開状態">
         <option value="">すべての状態</option>
         <option value="draft">下書きのみ</option>
@@ -71,6 +71,7 @@
           <div class="row split body-head"><h2>本文</h2><button id="first-image" class="quiet">＋ 先頭に画像を追加</button></div>
           <div id="blocks"></div>
           <div id="add" class="row"></div>
+          <p id="image-budget" class="muted" role="status" hidden></p>
           <p class="muted">画像はJPEG・PNG・WebPを1記事に8枚まで。保存用に縮小し、元の位置情報は引き継ぎません。公開してよい画像だけを選んでください。</p>
         </section>
       </div>
@@ -98,17 +99,26 @@
               <select id="topic"><option value="">連携しない</option></select>
             </label>
             <p class="muted" id="topic-hint" hidden></p>
+            <label>対象年齢の目安（候補記事は公開時必須）<select id="age"><option value="">指定しない</option></select></label>
             <label>カテゴリー（任意）<input id="category" maxlength="60" placeholder="記事を整理するための分類名"></label>
             <label id="cover-label" hidden>共有用のアイキャッチ画像<select id="cover"></select></label>
             <label>関連キーワード<input id="keywords" placeholder="例　着替え、両手の協調"></label>
             <label>検索用の関連語<input id="related" placeholder="例　服の着脱、ぼたん"></label>
-            <p class="muted">「、」で区切ります。検索用の関連語は記事に表示されません。</p>
+            <p class="muted">「、」で区切ります。検索用の関連語は記事本文に表示されませんが、公開後は検索データに含まれます。個人情報は入力しないでください。</p>
           </section>
         </div>
       </aside>
     </div>
   </section>
 </main>
+<dialog id="candidates" aria-labelledby="candidate-title">
+  <div class="row split"><h2 id="candidate-title">記事候補を選ぶ</h2><button class="quiet" id="cancel-candidate">閉じる</button></div>
+  <p class="muted">選んだ候補の題名、対象年齢、領域、検索語を編集欄に入れます。本文と辞書テーマは内容に合わせて設定してください。</p>
+  <label>候補を検索<input type="search" id="candidate-query" placeholder="管理番号・困りごと・キーワード" maxlength="120"></label>
+  <p role="status" id="candidate-count"></p>
+  <div id="candidate-list"></div>
+  <button id="candidate-more" hidden>続きを表示</button>
+</dialog>
 <dialog id="view" aria-label="プレビュー">
   <div class="row split"><h2>プレビュー</h2><div class="row"><button id="narrow">スマホ幅</button><button id="close">閉じる</button></div></div>
   <iframe title="記事プレビュー" sandbox="allow-same-origin"></iframe>

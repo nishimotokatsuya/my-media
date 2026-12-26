@@ -59,6 +59,8 @@ function setup(){
     const {articles,overview,matched,size}=data
     page=data.page
     counts=data.counts
+    $('#from-candidates').hidden=!data.candidateCount
+    if(data.ages&&!loaded)$('#age').replaceChildren(option('','指定しない'),...data.ages.map(a=>option(a,a)))
     if(data.topics){
       topics=data.topics
       loaded=true
@@ -92,6 +94,7 @@ function setup(){
       if(a.liveTitle&&a.liveTitle!==a.title)words.append(el('small','','公開中のタイトル　'+a.liveTitle))
       words.append(el('small','','更新　'+date(a.updated)+(a.areas.length?'　'+a.areas.join(' / '):'')))
       if(counts)words.append(el('small','views','閲覧 '+num(views(a))+'回（外部・直接 '+num(a.web)+'回、サイト内検索 '+num(a.search)+'回）'))
+      if(a.reference)words.append(el('small','', '管理番号　'+a.reference))
       item.append(words,el('span','chip '+color(a.live,a.dirty),state(a.live,a.dirty)),
         button('編集する',()=>open(a.slug)))
       dest.append(item)
@@ -187,16 +190,58 @@ function setup(){
   function rememberImages(){
     savedImages=[...(entry.doc.blocks||[]),...(entry.published?.blocks||[])].filter(b=>b.type==='image').map(b=>b.id)
   }
-  function open(slug){
+  let candidates=[]
+  $('#from-candidates').onclick=()=>run(async()=>{
+    candidates=await api('candidates')
+    $('#candidate-query').value=''
+    showCandidates()
+    $('#candidates').showModal()
+    $('#candidate-query').focus()
+  })
+  $('#cancel-candidate').onclick=()=>$('#candidates').close()
+  $('#candidate-query').oninput=showCandidates
+  function showCandidates(){
+    const terms=$('#candidate-query').value.trim().split(/\s+/).map(normalize)
+    const hits=candidates.filter(r=>{
+      const fields=[r.reference,r.title,r.age,...r.areas,...r.keywords].map(normalize)
+      return terms.every(term=>fields.some(s=>s.includes(term)))
+    })
+    const list=$('#candidate-list'),more=$('#candidate-more')
+    list.replaceChildren()
+    $('#candidate-count').textContent=hits.length?'該当 '+hits.length+'件':'該当する候補がありません。検索語を減らしてみてください。'
+    let shown=0
+    function append(){
+      const start=shown
+      for(const item of hits.slice(start,start+20)){
+        const row=el('div','candidate'),info=el('div')
+        info.append(el('small','muted',item.reference+'　'+item.age+'　'+item.areas[0]),el('p','',item.title))
+        const label=item.slug?'編集を再開':'選択'
+        const choose=button(label,()=>{
+          $('#candidates').close()
+          open(item.slug,item)
+        },'',label+'　'+item.reference+' '+item.title)
+        row.append(info,choose);list.append(row);shown++
+      }
+      more.hidden=shown===hits.length
+      if(start)list.children[start].querySelector('button').focus()
+    }
+    more.onclick=append
+    append()
+  }
+  function open(slug,candidate){
     run(async()=>{
       const data=slug?await api('edit/'+slug):{
         slug:'post-'+uid().slice(0,20),version:0,published:null,dirty:1,
         doc:{title:'',headline:'',summary:'',areas:[],keywords:[],related:[],blocks:[{type:'paragraph',text:''}]}
       }
+      if(candidate&&!slug){
+        const {title,areas,keywords,reference,age}=candidate
+        Object.assign(data.doc,{title,areas:[...areas],related:[...keywords],reference,age})
+      }
       entry=data
       rememberImages()
       home=entry.slug==='home'
-      changed=false
+      changed=!!candidate&&!slug
       render()
       window.scrollTo(0,0)
     })
@@ -208,7 +253,7 @@ function setup(){
     $('#dates').textContent=liveDoc?.modifiedAt?
       (liveDoc.publishedAt?'公開　'+date(liveDoc.publishedAt)+'　':'')+'公開版更新　'+date(liveDoc.modifiedAt):''
     $('#entry-id').hidden=home
-    $('#entry-id').textContent=home?'':'記事ID　'+entry.slug
+    $('#entry-id').textContent=home?'':(entry.doc.reference?'管理番号　'+entry.doc.reference+'　':'')+'記事ID　'+entry.slug
     $('#state').textContent=changed?'未保存':state(live,entry.dirty)
     $('#state').className='chip '+color(live,entry.dirty||changed)
     $('#detail').textContent=changed?'入力中の変更はまだ保存されていません。':
@@ -256,6 +301,12 @@ function setup(){
         const value=$('#category').value.trim()
         if(value)d.category=value
         else delete d.category
+        mark()
+      }
+      $('#age').value=d.age||''
+      $('#age').onchange=()=>{
+        if($('#age').value)d.age=$('#age').value
+        else delete d.age
         mark()
       }
       topicChoice(d)
@@ -325,6 +376,11 @@ function setup(){
     }
     if(active!==undefined)parent.children[active]?.scrollIntoView({block:'center'})
     const used=new Set(arr.filter(b=>b.type==='image').map(b=>b.id))
+    const budget=$('#image-budget')
+    const bytes=Array.from(used).reduce((sum,id)=>sum+(files.get(id)?.size||entry.sizes?.[id]||0),0)
+    budget.hidden=!used.size
+    budget.textContent='編集版の画像 '+used.size+'枚・合計約'+Math.ceil(bytes/1000)+' KB（データベース用の文字列に変換する前）。'+
+      (bytes>200000?'500記事を想定した目安の200 KBを超えています。画像を軽くするか、保存前に残り容量を確認してください。':'画像は1記事合計200 KB以内が目安です。')
     const cover=$('#cover')
     $('#cover-label').hidden=!used.size
     if(!used.has(entry.doc.cover))delete entry.doc.cover
@@ -373,7 +429,7 @@ function setup(){
     if(!input)return
     const blob=await resize(input)
     const id=uid()
-    files.set(id,{blob,url:URL.createObjectURL(blob)})
+    files.set(id,{blob,size:blob.size,url:URL.createObjectURL(blob)})
     const arr=entry.doc.blocks,old=replacing?arr[insertAt]:null
     if(old&&old.id===entry.doc.cover)entry.doc.cover=id
     arr.splice(insertAt,replacing?1:0,{type:'image',id,alt:old?.alt||'',caption:old?.caption||''})
@@ -395,6 +451,7 @@ function setup(){
         if(!topic){$('#topic').focus();return msg('検索辞書のテーマを選び直してください。',true)}
         if(!entry.doc.areas.includes(topic.area)){$('#areas input').focus();return msg('主領域「'+topic.area+'」を選ぶか、辞書の連携を解除してください。',true)}
       }
+      if(entry.doc.reference&&!entry.doc.age){$('#age').focus();return msg('対象年齢を選んでください。',true)}
       if(!entry.doc.areas.length){$('#areas input').focus();return msg('関連する領域を選んでください。',true)}
     }
     if(action==='unpublish'&&!confirm('公開中の記事を非公開にして、現在の内容を下書きとして保存しますか？'))return
@@ -407,7 +464,10 @@ function setup(){
           const check=await api('list',JSON.stringify({q:doc.title,duplicateOf:slug}))
           duplicate=check.duplicate
         }
-        if(!confirm(duplicate?'同じタイトルの別の記事があります。このまま公開しますか？':'現在の編集内容をサイトに公開しますか？'))return
+        const prompt=home?'現在の編集内容をサイトに公開しますか？':
+          (duplicate?'同じタイトルの別の記事があります。\n':'')+
+          '「'+doc.title+'」を公開しますか？\n本文と出典、対象年齢、安全性、画像の権利、個人情報を確認し、この版の公開を承認する場合のみ進んでください。'
+        if(!confirm(prompt))return
       }
       const saved={...doc}
       if(!home){
@@ -425,7 +485,7 @@ function setup(){
         removeImages=[...new Set(savedImages)].filter(id=>!keep.has(id))
         if(removeImages.length&&!confirm('下書きと公開版の両方から外れる画像が'+removeImages.length+'枚あります。元の画像を保管済みですか？ 保存するとこの'+removeImages.length+'枚をサーバーから削除します。'))return
       }
-      form.set('entry',JSON.stringify({doc:saved,slug,version,action,removeImages}))
+      form.set('entry',JSON.stringify({doc:saved,slug,version,action,removeImages,reviewed:action==='publish'&&!home}))
       for(const b of doc.blocks||[]){
         const file=b.type==='image'&&files.get(b.id)
         if(file?.blob)form.set(b.id,file.blob,'image')
@@ -441,6 +501,7 @@ function setup(){
       }
       if(action==='publish'){
         entry.published=structuredClone(doc)
+        if(result.reviewedAt)entry.published.reviewedAt=result.reviewedAt
         if(result.publishedAt)entry.published.publishedAt=result.publishedAt
         if(result.modifiedAt)entry.published.modifiedAt=result.modifiedAt
         if(home)$('#brand').textContent=doc.name

@@ -7,7 +7,7 @@
     "dev": "wrangler dev --local",
     "bundle": "wrangler deploy --dry-run --outdir .build/compiled",
     "test:recovery": "node build.mjs && node tests/recovery.cjs",
-    "test": "npm run bundle && node tests/permissions.cjs && node tests/access.cjs && node tests/images.cjs && node tests/dashboard.cjs && node tests/pagination.cjs && node tests/browser.cjs && node tests/popularity.cjs && node tests/discovery.cjs && node tests/revalidate.cjs && node tests/results.cjs && node tests/format.cjs"
+    "test": "npm run bundle && node tests/editorial.mjs && node tests/permissions.cjs && node tests/candidates.cjs && node tests/access.cjs && node tests/images.cjs && node tests/dashboard.cjs && node tests/pagination.cjs && node tests/browser.cjs && node tests/popularity.cjs && node tests/discovery.cjs && node tests/revalidate.cjs && node tests/results.cjs && node tests/format.cjs"
   },
   "devDependencies": {
     "miniflare": "5.20261217.1",

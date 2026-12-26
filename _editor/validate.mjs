@@ -1,3 +1,4 @@
+import {ages} from './catalogue.mjs'
 import {defaults,domains,fields,imageId,normalize} from './model.mjs'
 export class Problem extends Error {
   constructor(message,status=400){super(message); this.status=status}
@@ -52,6 +53,14 @@ export function validate(doc,home,live){
   const seen=new Set()
   const data={title:str(doc.title,150,true),headline:str(doc.headline,200,live),
     summary:str(doc.summary,400,live),blocks,areas,keywords:tags(doc.keywords,seen),related:tags(doc.related,seen)}
+  if(doc.age){
+    check(ages.includes(doc.age),'対象年齢を確認してください。')
+    data.age=doc.age
+  }
+  if(doc.reference){
+    check(typeof doc.reference==='string'&&/^RS-[0-9]{3}$/.test(doc.reference),'管理番号を確認してください。')
+    data.reference=doc.reference
+  }
   if(doc.category)data.category=str(doc.category,60)
   if(doc.cover){
     check(ids.includes(doc.cover),'共有用の画像を選び直してください。')

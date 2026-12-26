@@ -1,3 +1,6 @@
+import {catalogue,notices} from './.build/editorial.mjs'
+import {ages} from './catalogue.mjs'
+import {noticePage} from './notices.mjs'
 import assets from './.build/assets.mjs'
 import terms from './.build/terms.mjs'
 import {enrich} from './dictionary.mjs'
@@ -100,6 +103,15 @@ async function save(req,db){
   check((old?.version??0)===version,conflict,409)
   check(action!=='unpublish'||old?.published,'公開状態を確認してください。')
   const doc=validate(data.doc,home,action==='publish')
+  const assigned=old&&JSON.parse(old.draft).reference
+  if(assigned)check(doc.reference===assigned,'登録済みの管理番号を変えずに保存してください。',409)
+  if(doc.reference&&!assigned){
+    check(!old&&catalogue.has(doc.reference),'候補一覧から新しい記事を選んでください。')
+  }
+  if(!home&&action==='publish'){
+    if(doc.reference)check(doc.age,'記事候補の対象年齢を確認してください。')
+    check(data.reviewed===true,'公開前に記事の内容、根拠、安全性、権利と承認を確認してください。')
+  }
   if(doc.topic && action==='publish'){
     const choice=terms.get(doc.topic)
     check(choice,'選択した検索辞書のテーマを確認できません。下書き保存し、辞書を確認してください。')
@@ -115,6 +127,15 @@ async function save(req,db){
     if(action==='publish')doc.modifiedAt=now
     else if(previous?.modifiedAt)doc.modifiedAt=previous.modifiedAt
   }
+  // Review is recorded only for the published revision, never copied from the form.
+  if(!home){
+    if(action==='publish')doc.reviewedAt=now
+    else if(old?.published){
+      const published=JSON.parse(old.published)
+      if(published.reviewedAt&&JSON.stringify(doc)===JSON.stringify({...published,reviewedAt:undefined}))
+        doc.reviewedAt=published.reviewedAt
+    }
+  }
   const raw=JSON.stringify(doc)
   const live=action==='publish'?raw:action==='draft'?old?.published??null:null
   const idx=home||!live?null:action==='publish'?JSON.stringify(listing(slug,doc)):old.listing
@@ -123,6 +144,9 @@ async function save(req,db){
   const statements=[old?
     db.prepare('UPDATE entries SET version=CASE WHEN version=? THEN version+1 ELSE NULL END,draft=?,published=?,listing=?,dirty=?,updated=? WHERE slug=?')
       .bind(version,raw,live,idx,dirty,now,slug):
+    doc.reference?
+    db.prepare("INSERT INTO entries (slug,version,draft,published,listing,dirty,updated) VALUES (?,CASE WHEN EXISTS(SELECT 1 FROM entries WHERE json_extract(draft,'$.reference')=?) THEN NULL ELSE 1 END,?,?,?,?,?)")
+      .bind(slug,doc.reference,raw,live,idx,dirty,now):
     db.prepare('INSERT INTO entries (slug,version,draft,published,listing,dirty,updated) VALUES (?,1,?,?,?,?,?)')
       .bind(slug,raw,live,idx,dirty,now)]
   if(!home){
@@ -147,10 +171,12 @@ async function save(req,db){
     for(const id of removed)statements.push(db.prepare('DELETE FROM media WHERE slug=? AND id=?').bind(slug,id))
   }
   try{await db.batch(statements)}catch(e){
+    if(!old&&doc.reference&&/constraint failed: entries\.version/i.test(e.message))
+      throw new Problem('この管理番号は登録済みです。一覧で管理番号を検索してください。',409)
     if(/constraint failed: entries\.(version|slug)/i.test(e.message))throw new Problem(conflict,409)
     throw e
   }
-  return json({slug,version:version+1,live:!!live,dirty,updated:now,publishedAt:doc.publishedAt,modifiedAt:doc.modifiedAt})
+  return json({slug,version:version+1,live:!!live,dirty,updated:now,publishedAt:doc.publishedAt,modifiedAt:doc.modifiedAt,reviewedAt:doc.reviewedAt})
 }
 
 async function siteData(db){
@@ -160,10 +186,10 @@ async function siteData(db){
 // Titles remain in the body of authenticated requests, never in URLs or logs.
 // SQLite lower() cannot reproduce NFKC and kana matching. Read just the titles
 // for text searches, then fetch the requested page with bound article IDs.
-const titles="e.slug,json_extract(e.draft,'$.title') title,json_extract(e.published,'$.title') liveTitle"
+const titles="e.slug,json_extract(e.draft,'$.reference') AS reference,json_extract(e.draft,'$.title') title,json_extract(e.published,'$.title') liveTitle"
 async function matching(db,q,exclude){
   const {results}=await db.prepare("SELECT "+titles+" FROM entries e WHERE e.slug!='home'").all()
-  return results.filter(a=>a.slug!==exclude && [a.title,a.liveTitle,...(exclude?[]:[a.slug])].some(t=>{
+  return results.filter(a=>a.slug!==exclude && [a.title,a.liveTitle,...(exclude?[]:[a.slug,a.reference])].some(t=>{
     if(!t)return false
     const key=normalize(t)
     return exclude?key===q:key.includes(q)
@@ -223,7 +249,8 @@ async function dashboard(db,params={}){
   const rows=current===page?data[1].results:(await read(counts,(current-1)*size).all()).results
   const articles=rows.map(r=>({...r,areas:JSON.parse(r.areas||'[]')}))
   const topics=includeTopics?Array.from(terms.values(),({id,title,area})=>({id,title,area})):undefined
-  return json({articles,counts,topics,overview,matched,page:current,size,name:(await siteData(db)).name})
+  return json({articles,counts,topics,ages:includeTopics?ages:undefined,
+    candidateCount:catalogue.size,overview,matched,page:current,size,name:(await siteData(db)).name})
 }
 async function admin(req,env,path){
   const db=env.DB,post=req.method==='POST'
@@ -252,6 +279,11 @@ async function admin(req,env,path){
       return json({html:data.slug==='home'?homeHTML(doc,true):articleHTML(await siteData(db),doc,true)})
     }
   }else{
+    if(path==='/admin/candidates'){
+      const {results}=await db.prepare("SELECT slug,json_extract(draft,'$.reference') AS reference FROM entries WHERE json_extract(draft,'$.reference') IS NOT NULL").all()
+      const assigned=new Map(results.map(a=>[a.reference,a.slug]))
+      return json(Array.from(catalogue.values(),r=>({...r,slug:assigned.get(r.reference)})))
+    }
     if(path==='/admin/editor.js')return response(assets.editor,'text/javascript; charset=utf-8')
     if(path.startsWith('/admin/media/'))return media(db,path.slice(13),true)
     if(path==='/admin/list'){
@@ -261,7 +293,12 @@ async function admin(req,env,path){
       const slug=path.slice(12)
       const row=await db.prepare('SELECT version,draft,published,dirty,updated FROM entries WHERE slug=?').bind(slug).first()
       check(row,'記事が見つかりません。',404)
-      return json({slug,version:row.version,doc:JSON.parse(row.draft),published:JSON.parse(row.published),dirty:row.dirty,updated:row.updated})
+      const sizes={}
+      if(slug!=='home'){
+        const {results}=await db.prepare("SELECT id, length(content) AS n FROM media WHERE slug=?").bind(slug).all()
+        for(const m of results)sizes[m.id]=Math.ceil(m.n*3/4)
+      }
+      return json({slug,sizes,version:row.version,doc:JSON.parse(row.draft),published:JSON.parse(row.published),dirty:row.dirty,updated:row.updated})
     }
   }
   throw new Problem('ページが見つかりません。',404)
@@ -297,7 +334,8 @@ async function searchIndex(db,req){
   const rows=records.map(([,,listing,topic])=>{
     const a=enrich(JSON.parse(listing),terms,topic)
     const item=[a.url,a.title,a.headline,a.summary,a.body,[...a.keywords,...a.related]]
-    if(a.aliases)item.push(a.aliases.A,a.aliases.B)
+    if(a.aliases||a.age)item.push(a.aliases?.A||[],a.aliases?.B||[])
+    if(a.age)item.push(a.age)
     return item
   })
   const body=new TextEncoder().encode(JSON.stringify(rows))
@@ -314,16 +352,17 @@ async function articles(db,req){
     const cards=ranked=>db.prepare(`SELECT json_object(
         'url',json_extract(e.listing,'$.url'), 'headline',json_extract(e.listing,'$.headline'),
         'summary',json_extract(e.listing,'$.summary'), 'areas',json_extract(e.listing,'$.areas')
-      ) AS listing FROM entries e ${ranked?'LEFT JOIN article_opens a ON e.slug=a.slug':''}
+      ) AS listing,json_extract(e.listing,'$.age') AS age FROM entries e ${ranked?'LEFT JOIN article_opens a ON e.slug=a.slug':''}
       WHERE e.listing IS NOT NULL AND e.published IS NOT NULL
       ORDER BY ${ranked?'COALESCE(a.web_opens+a.search_opens,0) DESC,':''}e.updated DESC,e.slug ASC`).all()
+    const includeAge=rows=>rows.map(r=>r.age?{listing:JSON.stringify({...JSON.parse(r.listing),age:r.age})}:r)
     try{
       const {results}=await cards(true)
-      return output(results,'popular')
+      return output(includeAge(results),'popular')
     }catch{
       // Keep lists available across a staged migration or rollback.
       console.warn('Article ranking unavailable. Showing recent articles.')
-      return output((await cards(false)).results,'recent')
+      return output(includeAge((await cards(false)).results),'recent')
     }
   }
   if(params.get('view')==='search')return searchIndex(db,req)
@@ -342,7 +381,7 @@ async function articles(db,req){
 }
 async function sitemap(db){
   const {results}=await db.prepare("SELECT slug FROM entries WHERE published IS NOT NULL AND slug!='home' ORDER BY slug").all()
-  const urls=[siteRoot,...results.filter(r=>slugOK.test(r.slug)).map(r=>siteRoot+r.slug+'.html')]
+  const urls=[siteRoot,...notices.map(p=>siteRoot+p.id+'.html'),...results.filter(r=>slugOK.test(r.slug)).map(r=>siteRoot+r.slug+'.html')]
   return response('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+
     urls.map(u=>'<url><loc>'+u+'</loc></url>').join('\n')+'\n</urlset>','application/xml; charset=utf-8')
 }
@@ -354,6 +393,8 @@ async function dispatch(req,env,ctx){
   if(path==='/'||path==='/index.html')return response(homeHTML(await siteData(db)))
   if(path==='/robots.txt')return response('User-agent: *\nDisallow: /admin\nDisallow: /articles.json\nSitemap: '+siteRoot+'sitemap.xml\n','text/plain; charset=utf-8')
   if(path==='/sitemap.xml')return sitemap(db)
+  const notice=notices.find(p=>path==='/'+p.id+'.html')
+  if(notice)return response(noticePage(await siteData(db),notice,notices,siteRoot,assets.articleStyle))
   if(path==='/style.css')return response(assets.legacyCss,'text/css; charset=utf-8')
   if(path==='/search.js')return response(assets.search,'text/javascript; charset=utf-8')
   if(path==='/articles.json')return articles(db,req)

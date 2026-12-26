@@ -158,3 +158,14 @@ select{display:block;width:100%;min-width:0;min-height:46px;border:1px solid #cb
   .actions button{padding-inline:2px;font-size:12px}
   #dashboard .primary{padding-inline:10px}
 }
+
+.create-actions{flex-wrap:wrap;justify-content:flex-end;gap:6px}
+#candidates{width:min(650px,94vw);max-height:86dvh}
+#candidates p{margin:6px 0;overflow-wrap:anywhere}
+#candidate-count{color:var(--muted);font-size:14px}
+.candidate{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;border-top:1px solid var(--line);padding:10px 0}
+.candidate button{padding:9px 12px}
+#candidate-more{width:100%}
+#entry-id{overflow-wrap:anywhere}
+#age{display:block;width:100%;margin-top:6px}
+@media(max-width:560px){.titlebar:has(.create-actions){flex-wrap:wrap}.create-actions{justify-content:flex-start}.create-actions button{padding-inline:10px}}

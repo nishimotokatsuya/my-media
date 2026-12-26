@@ -19,7 +19,7 @@ async function test(){
     const initial=await read()
     const send=(doc,version,attachment)=>{
       const form=new FormData()
-      form.set('entry',JSON.stringify({slug:initial.slug,version,doc,action:'publish'}))
+      form.set('entry',JSON.stringify({reviewed:true,slug:initial.slug,version,doc,action:'publish'}))
       if(attachment)form.set(attachment.id,attachment.file,'sample')
       return post('save',form,headers)
     }

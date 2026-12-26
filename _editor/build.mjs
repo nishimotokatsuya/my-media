@@ -1,5 +1,7 @@
 // Derive the templates and the initial, editable article from the existing site.
 import {readFileSync, writeFileSync, mkdirSync, existsSync} from 'node:fs'
+import {candidates} from './catalogue.mjs'
+import {parseNotices} from './notices.mjs'
 import {compileDictionary} from './dictionary.mjs'
 import {fileURLToPath} from 'node:url'
 import {listing, defaults} from './model.mjs'
@@ -39,6 +41,12 @@ function insert(slug,doc,idx){
     ["'"+slug+"'",1,quote(doc),quote(doc),idx?quote(idx):'NULL',0,'unixepoch()*1000'].join(',')+');\n'
 }
 mkdirSync('.build',{recursive:true})
+const catalogue='private/candidates.json'
+const options=existsSync(catalogue)?[...candidates(JSON.parse(read(catalogue)))]:[]
+if(process.env.REQUIRE_CANDIDATES==='1'&&options.length!==500)throw Error('記事候補500件を確認できません。')
+const notices=process.env.INCLUDE_APPROVED_NOTICES==='1'?parseNotices(JSON.parse(read('private/approved-notices.json'))):[]
+writeFileSync('.build/editorial.mjs','export const catalogue=new Map('+JSON.stringify(options)+')\nexport const notices='+JSON.stringify(notices)+'\n')
+console.log('Editor candidates:',options.length,'Approved notices:',notices.length)
 const path='private/keywords.csv'
 const dictionary=existsSync(path)?compileDictionary(read(path)):null
 if(!dictionary && process.env.REQUIRE_DICTIONARY==='1')throw Error('非公開の検索辞書がありません。')

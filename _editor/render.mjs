@@ -1,3 +1,5 @@
+import {notices} from './.build/editorial.mjs'
+import {navigation} from './notices.mjs'
 import assets from './.build/assets.mjs'
 import {keys,domains,defaults} from './model.mjs'
 
@@ -25,6 +27,8 @@ export function homeHTML(site,preview=false) {
   const fields=Object.keys(defaults).sort((a,b)=>defaults[b].length-defaults[a].length)
   const re=new RegExp(fields.map(k=>defaults[k]).join('|'),'g')
   const page=html.replace(re,s=>esc(site[fields.find(k=>defaults[k]===s)]))
+    .replace('</footer>',()=>navigation(notices)+'</footer>')
+    .replace('</style>','.age-filter{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:8px 0 20px}.age-filter select{font:inherit;font-size:16px;color:var(--ink);background:white;padding:9px 12px;border:1px solid #7b939e;border-radius:10px}.age-filter select:focus-visible{outline:3px solid var(--accent);outline-offset:3px}</style>')
   return preview?page:page.replace('</head>',()=>metadata(site.name,site.name,site.description)+'</head>')
 }
 export function articleHTML(site,doc,preview=false,slug='') {
@@ -83,8 +87,11 @@ export function articleHTML(site,doc,preview=false,slug='') {
     'figure{margin:22px 0}figure img{display:block;max-width:100%;height:auto;margin:auto;border-radius:12px}figcaption{text-align:center;color:var(--muted);font-size:.88rem;margin-top:6px}</style></head>'+
     '<body><header class="site-header"><div class="header-inner"><a class="site-name" href="/index.html">'+name+'</a></div></header>'+
     '<main><nav class="breadcrumb" aria-label="パンくずリスト"><a href="/index.html">トップページ</a> ＞ '+title+'</nav>'+
-    '<article><header class="article-heading"><h1>'+title+'</h1></header>'+out+
+    '<article><header class="article-heading"><h1>'+title+'</h1>'+
+    (doc.age?'<p>対象年齢の目安　'+esc(doc.age)+'</p>':'')+
+    (doc.modifiedAt?'<p>更新日　'+new Date(doc.modifiedAt+9*3600000).toISOString().slice(0,10)+'</p>':'')+
+    '</header>'+out+
     tags('domains','関連する発達支援の5領域',doc.areas)+tags('keywords','関連キーワード',doc.keywords)+
     '</article></main><footer class="site-footer"><div class="footer-inner"><a href="/index.html">'+name+
-    ' トップページへ戻る</a></div></footer></body></html>'
+    ' トップページへ戻る</a></div>'+navigation(notices)+'</footer></body></html>'
 }

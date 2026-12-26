@@ -33,7 +33,7 @@ async function test(){
       form.set(id,new Blob([image],{type:'image/jpeg'}),'photo.jpg')
     }
     doc.cover='5'.repeat(32)
-    form.set('entry',JSON.stringify({doc,slug:'button-support',version:1,action:'publish'}))
+    form.set('entry',JSON.stringify({reviewed:true,doc,slug:'button-support',version:1,action:'publish'}))
     const save=await fetch(origin+'/admin/save',{method:'POST',headers,body:form})
     assert.equal(save.status,200,await save.text())
     const page=await (await fetch(origin+'/button-support.html')).text()
@@ -50,7 +50,7 @@ async function test(){
     const removed=doc.blocks.pop().id
     const saveAgain=async (version,action,removeImages)=>{
       const body=new FormData()
-      body.set('entry',JSON.stringify({doc,slug:'button-support',version,action,removeImages}))
+      body.set('entry',JSON.stringify({reviewed:true,doc,slug:'button-support',version,action,removeImages}))
       return (await fetch(origin+'/admin/save',{method:'POST',headers,body})).status
     }
     const read=async id=>(await db.prepare('SELECT id FROM media WHERE id=?').bind(id).first())?.id

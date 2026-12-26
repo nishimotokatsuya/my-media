@@ -26,7 +26,7 @@ async function test(){
     let version=0
     const save=async(action,status=200)=>{
       const form=new FormData()
-      form.set('entry',JSON.stringify({slug,doc,version,action}))
+      form.set('entry',JSON.stringify({reviewed:true,slug,doc,version,action}))
       const res=await post('save',form)
       const result=await res.json()
       assert.equal(res.status,status,JSON.stringify(result))
