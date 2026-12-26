@@ -184,7 +184,7 @@ async function dashboard(db,params={}){
     (mode===''||typeof mode==='string'&&Object.hasOwn(states,mode)) &&
     (area===''||domains.includes(area)) && (topic===''||topic==='none'||terms.has(topic)) &&
     ['updated','popular'].includes(sort),'絞り込み条件を確認してください。')
-  const filters=["e.slug!='home'"],args=[]
+  const filters=[],args=[]
   if(mode)filters.push(states[mode])
   if(area){filters.push("EXISTS (SELECT 1 FROM json_each(e.draft,'$.areas') WHERE value=?)");args.push(area)}
   if(topic==='none')filters.push("json_extract(e.draft,'$.topic') IS NULL")
@@ -193,11 +193,15 @@ async function dashboard(db,params={}){
     filters.push("e.slug IN (SELECT value FROM json_each(?))")
     args.push(JSON.stringify(await matching(db,query)))
   }
-  const where=' WHERE '+filters.join(' AND ')
+  const condition=filters.join(' AND ')||'1'
+  const where=" WHERE e.slug!='home' AND "+condition
   const size=20
   const stmt=sql=>args.length?db.prepare(sql).bind(...args):db.prepare(sql)
-  const summary=db.prepare("SELECT count(*) AS total,count(published) AS live FROM entries WHERE slug NOT IN ('home','button-support')")
-  const total=stmt('SELECT count(*) AS n FROM entries e'+where)
+  // Count everything in one pass. The original page belongs in the editable
+  // list, but must not count as an article in the dashboard totals.
+  const summary=stmt(`SELECT count(*) FILTER (WHERE e.slug!='button-support') AS total,
+    count(e.published) FILTER (WHERE e.slug!='button-support') AS live,
+    count(*) FILTER (WHERE ${condition}) AS matched FROM entries e WHERE e.slug!='home'`)
   const fields=`SELECT ${titles},json_extract(e.draft,'$.areas') areas,
     e.published IS NOT NULL AS live,e.dirty,e.updated`
   const read=(counts,offset)=>{
@@ -207,16 +211,16 @@ async function dashboard(db,params={}){
     return db.prepare(fields+from+where+' ORDER BY '+order+'e.updated DESC,e.slug LIMIT ? OFFSET ?')
       .bind(...args,size,offset)
   }
-  const batch=counts=>db.batch([summary,total,read(counts,(page-1)*size)])
+  const batch=counts=>db.batch([summary,read(counts,(page-1)*size)])
   let data,counts=true
   try{data=await batch(true)}catch{
     // Missing counter table during a staged release: never invent zeroes.
     counts=false
     data=await batch(false)
   }
-  const overview=data[0].results[0],matched=data[1].results[0].n
+  const {matched,...overview}=data[0].results[0]
   const current=Math.min(page,Math.max(1,Math.ceil(matched/size)))
-  const rows=current===page?data[2].results:(await read(counts,(current-1)*size).all()).results
+  const rows=current===page?data[1].results:(await read(counts,(current-1)*size).all()).results
   const articles=rows.map(r=>({...r,areas:JSON.parse(r.areas||'[]')}))
   const topics=includeTopics?Array.from(terms.values(),({id,title,area})=>({id,title,area})):undefined
   return json({articles,counts,topics,overview,matched,page:current,size,name:(await siteData(db)).name})
@@ -300,24 +304,26 @@ async function articles(db,req){
   const popular=params.get('order')==='popular'
   const output=(rows,order)=>response('['+rows.map(r=>r.listing).join(',')+']',jsonType,200,{'X-Scope-Order':order})
   if(popular){
+    // Domain cards never need body text, even without the ranking table.
+    const cards=ranked=>db.prepare(`SELECT json_object(
+        'url',json_extract(e.listing,'$.url'), 'headline',json_extract(e.listing,'$.headline'),
+        'summary',json_extract(e.listing,'$.summary'), 'areas',json_extract(e.listing,'$.areas')
+      ) AS listing FROM entries e ${ranked?'LEFT JOIN article_opens a ON e.slug=a.slug':''}
+      WHERE e.listing IS NOT NULL AND e.published IS NOT NULL
+      ORDER BY ${ranked?'COALESCE(a.web_opens+a.search_opens,0) DESC,':''}e.updated DESC,e.slug ASC`).all()
     try{
-      // Domain cards need no body text. Keep the reader's chosen domain in the browser.
-      const {results}=await db.prepare(`SELECT json_object(
-          'url',json_extract(e.listing,'$.url'), 'headline',json_extract(e.listing,'$.headline'),
-          'summary',json_extract(e.listing,'$.summary'), 'areas',json_extract(e.listing,'$.areas')
-        ) AS listing FROM entries e LEFT JOIN article_opens a ON e.slug=a.slug
-        WHERE e.listing IS NOT NULL AND e.published IS NOT NULL
-        ORDER BY COALESCE(a.web_opens+a.search_opens,0) DESC,e.updated DESC,e.slug ASC`).all()
+      const {results}=await cards(true)
       return output(results,'popular')
     }catch{
       // Keep lists available across a staged migration or rollback.
       console.warn('Article ranking unavailable. Showing recent articles.')
+      return output((await cards(false)).results,'recent')
     }
   }
-  const expand=!popular&&terms.size>0
+  const expand=terms.size>0
   const columns=expand?"listing,json_extract(published,'$.topic') AS topic":"listing"
   const {results}=await db.prepare('SELECT '+columns+' FROM entries WHERE listing IS NOT NULL AND published IS NOT NULL ORDER BY updated DESC,slug ASC').all()
-  if(!popular&&params.get('view')==='search')return searchIndex(results,req)
+  if(params.get('view')==='search')return searchIndex(results,req)
   if(expand){
     for(const row of results){
       if(!terms.has(row.topic))continue

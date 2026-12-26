@@ -29,7 +29,7 @@ async function test(){
       const data=await r.text()
       assert.doesNotMatch(data,/web_opens|search_opens|比較用5/)
       const rows=JSON.parse(data)
-      if(order==='popular')for(const row of rows){
+      if(popular)for(const row of rows){
         assert.deepEqual(Object.keys(row).sort(),['areas','headline','summary','url'])
         assert.ok(Array.isArray(row.areas))
       }
