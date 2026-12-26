@@ -106,12 +106,14 @@ function setup(){
     const data=await api('list',JSON.stringify(params))
     if(id!==request)return
     list(data)
+    $('#list').inert=false
     $('#list').removeAttribute('aria-busy')
   }
   function refresh(next=1,delay=0){
     clearTimeout(debounce)
     const id=++request
     $('#clear').hidden=!Object.values(filters()).some(Boolean)
+    $('#list').inert=true
     $('#list').setAttribute('aria-busy','true')
     $('#prev').disabled=$('#next').disabled=true
     $('#total').textContent='読み込んでいます…'
@@ -119,6 +121,7 @@ function setup(){
       try{await loadPage(next,id)}
       catch(e){
         if(id!==request)return
+        $('#list').inert=false
         $('#list').removeAttribute('aria-busy')
         $('#total').textContent='一覧を更新できませんでした。'
         $('#list').replaceChildren(button('再読み込み',()=>refresh(next)))

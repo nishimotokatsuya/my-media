@@ -173,8 +173,13 @@ async function test(){
     await p.selectOption('#filter-state','draft')
     await p.selectOption('#filter-area','運動・感覚')
     await fill('#filter','ぺぐぼーど')
+    // A filtered page now comes from D1. Wait for the latest request, including
+    // the input debounce, before counting rows.
+    await p.locator('#list:not([aria-busy])').waitFor()
     assert.equal(await p.locator('#list article').count(),1)
     await click('#clear')
+    await p.locator('#list:not([aria-busy])').waitFor()
+    assert.equal(await p.locator('#list article').count(),2)
     await p.locator('.list article').filter({hasText:'ペグボード'}).getByRole('button').click()
     await wait('.block img')
     await save('#publish')
