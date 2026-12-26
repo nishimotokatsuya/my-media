@@ -46,6 +46,10 @@ export function validate(doc,home,live){
   const seen=new Set()
   const data={title:str(doc.title,150,true),headline:str(doc.headline,200,live),
     summary:str(doc.summary,400,live),blocks,areas,keywords:tags(doc.keywords,seen),related:tags(doc.related,seen)}
+  if(doc.topic){
+    check(typeof doc.topic==='string' && /^T[0-9]{3,8}$/.test(doc.topic),'検索辞書のテーマを選び直してください。')
+    data.topic=doc.topic
+  }
   check(JSON.stringify(data).length<=65000,'記事が長すぎます。記事を分けてください。')
   return data
 }

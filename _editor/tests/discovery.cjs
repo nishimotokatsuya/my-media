@@ -6,7 +6,6 @@ const {existsSync,readFileSync}=require('node:fs')
 
 async function test(){
   const {compileDictionary,enrich}=await import('../dictionary.mjs')
-  const {normalize}=await import('../model.mjs')
   const {validate}=await import('../validate.mjs')
   const header='キーワードID,記事仮番号,記事タイトル,主領域,関連領域,検索キーワード,キーワードの種類,関連度,検索時の注意点'
   const input=[header,'k1,t1,題,健康・生活,,ことば,類義語,B,"改行\n読点,あり"',
@@ -17,10 +16,11 @@ async function test(){
   assert.throws(()=>compileDictionary(input.replace('k4,t2,別の記事','k4,t1,別の記事')))
   const bank=new Map(sample.entries)
   const item={title:'題',headline:'見出し',keywords:[],related:[],areas:['健康・生活']}
-  assert.deepEqual(enrich(item,bank).aliases,{A:['コトバ'],B:[]})
-  assert.equal(enrich({...item,areas:['運動・感覚']},bank).aliases,undefined)
-  assert.deepEqual(enrich({...item,related:['ことば']},bank).aliases.A,[])
-  assert.equal(enrich({...item,title:'題外'},bank).aliases,undefined)
+  assert.equal(enrich(item,bank).aliases,undefined)
+  assert.deepEqual(enrich(item,bank,'t1').aliases,{A:['コトバ'],B:[]})
+  assert.equal(enrich({...item,areas:['運動・感覚']},bank,'t1').aliases,undefined)
+  assert.deepEqual(enrich({...item,related:['ことば']},bank,'t1').aliases.A,[])
+  assert.deepEqual(enrich({...item,title:'題外'},bank,'t1').aliases.A,['コトバ'])
   const doc=validate({...item,keywords:['連携','あい','アイ','ABC','ＡＢＣ'],related:['あ い','別'],summary:'説明',
     blocks:[{type:'paragraph',text:'試験'}]},false,true)
   assert.deepEqual(doc.keywords,['連携','あい','ABC'])
@@ -55,30 +55,21 @@ async function test(){
     const rows=await (await get('/articles.json')).json()
     assert.equal(rows.length,1)
     const row=rows[0]
-    if(existsSync('private/keywords.csv')){
-      const {entries}=compileDictionary(readFileSync('private/keywords.csv','utf8'))
-      const current=new Map(entries).get(normalize(row.title))
-      if(current && row.areas.includes(current.area)){
-        const aliases=[...row.aliases.A,...row.aliases.B]
-        assert.equal(aliases.length,new Set(aliases).size)
-        assert(aliases.every(term=>current.A.includes(term)||current.B.includes(term)))
-        const baseline=normalize([row.title,row.headline,row.summary,row.body,...row.keywords,...row.related].join(''))
-        const term=aliases.find(t=>!baseline.includes(t))
-        if(term){
-          await p.goto(origin+'/')
-          await p.fill('#search-input',term)
-          await p.press('#search-input','Enter')
-          await p.locator('.result-title').waitFor()
-          assert.equal(await p.locator('.result-title').getAttribute('href'),row.url)
-        }
-      }
-    }
+    assert.equal(row.aliases,undefined,'no topic was selected for this page')
     await p.goto(origin+'/admin/')
     await p.fill('#password',key)
     await p.click('#login button')
     await p.locator('.list article').first().waitFor()
     await p.click('#new')
     await p.fill('#title',row.title)
+    let chosen
+    if(existsSync('private/keywords.csv')){
+      const {entries}=compileDictionary(readFileSync('private/keywords.csv','utf8'))
+      assert.equal(await p.locator('#topic option').count(),entries.length+1)
+      assert.equal(await p.inputValue('#topic'),'')
+      chosen=entries.map(([,value])=>value).find(t=>t.area==='健康・生活'&&t.A.length)
+      if(chosen)await p.selectOption('#topic',chosen.id)
+    }
     await p.fill('#headline','確認用の下書き')
     await p.fill('#summary','試験')
     await p.fill('#blocks textarea','表示試験')
@@ -106,6 +97,17 @@ async function test(){
     await p.fill('#title','見出し <例> " & 試験')
     p.on('dialog',d=>d.accept())
     await save('#publish')
+    if(chosen){
+      const entry=(await (await get('/articles.json')).json()).find(a=>a.url==='/'+draft.slug+'.html')
+      const term=entry.aliases.A.find(t=>chosen.A.includes(t))
+      assert.ok(term)
+      const reader=await browser.newPage({locale:'ja-JP',viewport:{width:390,height:840}})
+      await reader.goto(origin+'/')
+      await reader.fill('#search-input',term)
+      await reader.press('#search-input','Enter')
+      await reader.locator('a.result-title[href="/'+draft.slug+'.html"]').waitFor()
+      await reader.close()
+    }
     const publicMap=await sitemap()
     assert.ok(publicMap.includes(root+draft.slug+'.html'))
     assert.doesNotMatch(publicMap,/見出し|確認用/)

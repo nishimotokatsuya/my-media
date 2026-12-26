@@ -118,3 +118,41 @@ body.locked>:not(#lock){display:none!important}
   #notice{font-size:14px}
   .login main{padding:24px}
 }
+
+/* Article management only. Public templates keep their original CSS. */
+select{display:block;width:100%;min-width:0;min-height:46px;border:1px solid #cbdce1;border-radius:8px;background:white;padding:8px;font-size:15px;font-weight:400}
+.dash-info,.result-info{flex-wrap:wrap;color:var(--muted);font-size:14px}
+.dash-info{border-bottom:1px solid var(--line);padding-bottom:10px}
+#overview{font-weight:600;color:var(--ink)}
+.filter{display:grid;grid-template-columns:minmax(185px,1fr) 170px 215px 158px;gap:8px;margin:18px 0 6px}
+.filter #filter{margin:0;max-width:none;min-width:0}
+.result-info{margin:6px 0}
+.list small,#topic-label select{display:block;margin-top:5px}
+.list .views{font-variant-numeric:tabular-nums}
+.list .original{color:var(--blue);font-weight:600}
+.pages{justify-content:center;margin:20px 0;gap:18px}
+.list>.empty{padding:32px 0;text-align:center}
+.empty p{margin:12px 0;font-size:15px}
+.empty .muted{font-size:14px;font-weight:400}
+#entry-id{overflow-wrap:anywhere}
+#suggest{padding:8px 0;color:var(--blue);font-size:13px;text-decoration:underline;text-underline-offset:4px}
+#topic-label{margin-top:16px}
+#topic-hint{overflow-wrap:anywhere}
+#topic{max-width:100%;text-overflow:ellipsis}
+@media(max-width:840px){
+  .filter{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .filter #filter,.filter #filter-area{grid-column:1/-1}
+  .filter #sort{grid-column:2;grid-row:2}
+  .filter select{font-size:14px;padding-inline:6px}
+  .dash-info{gap:2px}
+  .list article>div{min-width:0}
+  .list p{font-size:16px}
+  .list .chip{white-space:normal}
+  #add button{flex-basis:auto}
+  .state,.columns aside,#meta,.card{min-width:0}
+}
+@media(max-width:370px){
+  .filter{display:flex;flex-direction:column}
+  .actions button{padding-inline:2px;font-size:12px}
+  #dashboard .primary{padding-inline:10px}
+}

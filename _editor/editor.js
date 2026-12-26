@@ -51,19 +51,94 @@ function setup(){
   }
   function state(live,dirty){return live?(dirty?'公開中・下書きあり':'公開中'):'下書き'}
   function color(live,dirty){return live?(dirty?'blue':'green'):''}
+  const pageSize=20
+  let page=1,counts=false,topics=[]
+  const original=a=>a.slug==='button-support'
+  const views=a=>a.web+a.search
+  const num=n=>n.toLocaleString('ja-JP')
   function list(){
-    const q=$('#filter').value.trim().toLowerCase()
+    const q=normalize($('#filter').value),mode=$('#filter-state').value,area=$('#filter-area').value
+    const matches=all.filter(a=>{
+      if(mode==='original'&&!original(a))return false
+      if(mode==='draft'&&a.live)return false
+      if(mode==='live'&&!a.live)return false
+      if(mode==='changed'&&!(a.live&&a.dirty))return false
+      if(area&&!a.areas.includes(area))return false
+      return !q||[a.title,a.liveTitle,a.slug].some(t=>t&&normalize(t).includes(q))
+    })
+    if(counts&&$('#sort').value==='popular')matches.sort((a,b)=>views(b)-views(a))
+    const articles=all.filter(a=>!original(a)),live=articles.filter(a=>a.live).length
+    $('#overview').textContent='記事 '+num(articles.length)+'件　公開中 '+num(live)+'件　下書きのみ '+num(articles.length-live)+'件'
+    const max=Math.max(1,Math.ceil(matches.length/pageSize))
+    page=Math.max(1,Math.min(page,max))
+    const start=(page-1)*pageSize
+    $('#total').textContent=matches.length?'一覧 '+num(matches.length)+'件中 '+num(start+1)+'〜'+num(Math.min(start+pageSize,matches.length))+'件':'一覧 0件'
+    $('#pages').hidden=max===1
+    $('#page').textContent=page+' / '+max
+    $('#prev').disabled=page===1
+    $('#next').disabled=page===max
+    $('#clear').hidden=!q&&!mode&&!area
     const dest=$('#list')
     dest.replaceChildren()
-    for(const a of all.filter(x=>x.title.toLowerCase().includes(q))){
-      const item=el('article','row')
-      const words=el('div')
-      words.append(el('p','',a.title),el('small','','更新　'+date(a.updated)))
+    if(!articles.length&&!q&&!mode&&!area){
+      const empty=el('div','empty')
+      empty.append(el('h2','','最初の記事を書いてみましょう'),
+        el('p','muted','「＋ 新しい記事」から始めます。タイトルだけでも下書き保存でき、公開するまで読者には見えません。'))
+      dest.append(empty)
+    }
+    for(const a of matches.slice(start,start+pageSize)){
+      const item=el('article','row'),words=el('div')
+      if(original(a))words.append(el('small','original','既存ページ（記事数の対象外）'))
+      words.append(el('p','',a.title))
+      if(a.liveTitle&&a.liveTitle!==a.title)words.append(el('small','','公開中のタイトル　'+a.liveTitle))
+      words.append(el('small','','更新　'+date(a.updated)+(a.areas.length?'　'+a.areas.join(' / '):'')))
+      if(counts)words.append(el('small','views','閲覧 '+num(views(a))+'回（外部・直接 '+num(a.web)+'回、サイト内検索 '+num(a.search)+'回）'))
       item.append(words,el('span','chip '+color(a.live,a.dirty),state(a.live,a.dirty)),
         button('編集する',()=>open(a.slug)))
       dest.append(item)
     }
-    if(!dest.children.length)dest.append(el('p','muted','該当する記事がありません。'))
+    if(!dest.children.length)dest.append(el('p','muted','該当する記事がありません。絞り込みを解除してみてください。'))
+  }
+  function refresh(){page=1;list()}
+  function turn(n){page+=n;list();$('#dashboard').scrollIntoView({block:'start'})}
+  function option(id,text){
+    const item=el('option','',text);item.value=id;return item
+  }
+  for(const name of domains)$('#filter-area').append(option(name,name))
+  $('#filter-state').onchange=$('#filter-area').onchange=$('#sort').onchange=refresh
+  $('#clear').onclick=()=>{
+    $('#filter').value=$('#filter-state').value=$('#filter-area').value=''
+    refresh()
+  }
+  $('#prev').onclick=()=>turn(-1)
+  $('#next').onclick=()=>turn(1)
+  function topicChoice(d){
+    const select=$('#topic'),hint=$('#topic-hint')
+    select.replaceChildren(option('','連携しない'))
+    for(const t of topics)select.append(option(t.id,t.id+'　'+t.title))
+    if(d.topic&&!topics.some(t=>t.id===d.topic))select.append(option(d.topic,d.topic+'（辞書を確認できません）'))
+    $('#topic-label').hidden=hint.hidden=!topics.length&&!d.topic
+    select.value=d.topic||''
+    function explain(){
+      const t=topics.find(t=>t.id===select.value)
+      hint.textContent=t?t.title+' ／ 主領域「'+t.area+'」を選ぶと、公開時に関連語も検索に使われます。':
+        select.value?'選んだテーマが見つかりません。再選択または連携を解除してください。':'同じ困りごとを扱う場合だけ選んでください。手入力のキーワードだけでも公開できます。'
+    }
+    select.onchange=()=>{if(select.value)d.topic=select.value;else delete d.topic;explain();mark()}
+    explain()
+  }
+  $('#suggest').onclick=()=>{
+    const d=entry.doc
+    const before=[d.headline,d.summary]
+    const text=d.blocks.filter(b=>b.type==='paragraph'||b.type==='note'||b.type==='ability').map(b=>b.text.trim()).find(Boolean)
+    if(!d.headline.trim()&&d.title.trim())d.headline=$('#headline').value=d.title.trim()
+    if(!d.summary.trim()&&text){
+      const chars=Array.from(text.replace(/\s+/g,' '))
+      d.summary=$('#summary').value=chars.slice(0,100).join('')+(chars.length>100?'…':'')
+    }
+    if(before[0]!==d.headline||before[1]!==d.summary)mark()
+    if(!d.headline.trim()||!d.summary.trim())msg('タイトルと本文の文章を入力するか、空欄に直接入力してください。',true)
+    status()
   }
   function date(n){return new Date(n).toLocaleString('ja-JP',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Tokyo'})}
   function dashboard(){
@@ -71,7 +146,11 @@ function setup(){
       const data=await api('list')
       cleanup()
       all=data.articles
-      $('#filter').value=''
+      topics=data.topics
+      counts=data.counts
+      $('#sort').disabled=!counts
+      if(!counts)$('#sort').value='updated'
+      $('#count-note').textContent=counts?'閲覧数は集計開始後の概数です。外部・直接とサイト内検索から記事を開いた回数を合計します。領域一覧からの閲覧とプレビューは含みません。':'閲覧数を取得できません。記事の編集は続けられます。'
       $('#brand').textContent=data.name
       list()
       $('#dashboard').hidden=false
@@ -81,6 +160,10 @@ function setup(){
       window.scrollTo(0,0)
     })
   }
+  let savedImages=[]
+  function rememberImages(){
+    savedImages=[...(entry.doc.blocks||[]),...(entry.published?.blocks||[])].filter(b=>b.type==='image').map(b=>b.id)
+  }
   function open(slug){
     run(async()=>{
       const data=slug?await api('edit/'+slug):{
@@ -88,6 +171,7 @@ function setup(){
         doc:{title:'',headline:'',summary:'',areas:[],keywords:[],related:[],blocks:[{type:'paragraph',text:''}]}
       }
       entry=data
+      rememberImages()
       home=entry.slug==='home'
       changed=false
       render()
@@ -96,6 +180,8 @@ function setup(){
   }
   function status(){
     const live=!!entry.published
+    $('#entry-id').hidden=home
+    $('#entry-id').textContent=home?'':'記事ID　'+entry.slug
     $('#state').textContent=changed?'未保存':state(live,entry.dirty)
     $('#state').className='chip '+color(live,entry.dirty||changed)
     $('#detail').textContent=changed?'入力中の変更はまだ保存されていません。':
@@ -138,6 +224,7 @@ function setup(){
         input.value=tags?d[k].join('、'):d[k]
         input.oninput=()=>{d[k]=tags?input.value.split(/[、,，]/).map(t=>t.trim()).filter(Boolean):input.value;mark()}
       }
+      topicChoice(d)
       $('#areas').replaceChildren()
       for(const name of domains){
         const l=el('label'),c=el('input')
@@ -245,6 +332,9 @@ function setup(){
     mark();blocks(insertAt)
   })
   function save(action){
+    if(!home&&!entry.doc.title.trim()){
+      $('#title').focus();return msg('記事タイトルを入力してください。',true)
+    }
     if(action==='publish'&&!home){
       const missing=[['#title','記事タイトル'],['#headline','検索結果の見出し'],['#summary','短い説明文']]
       for(const [sel,label] of missing)if(!$(sel).value.trim()){
@@ -252,6 +342,11 @@ function setup(){
       }
       const noAlt=Array.from(document.querySelectorAll('.block[data-type=image]')).map(n=>n.querySelector('input')).find(input=>!input.value.trim())
       if(noAlt){noAlt.focus();return msg('画像の説明を入力してください。',true)}
+      if(entry.doc.topic){
+        const topic=topics.find(t=>t.id===entry.doc.topic)
+        if(!topic){$('#topic').focus();return msg('検索辞書のテーマを選び直してください。',true)}
+        if(!entry.doc.areas.includes(topic.area)){$('#areas input').focus();return msg('主領域「'+topic.area+'」を選ぶか、辞書の連携を解除してください。',true)}
+      }
       if(!entry.doc.areas.length){$('#areas input').focus();return msg('関連する領域を選んでください。',true)}
     }
     if(action==='unpublish'&&!confirm('公開中の記事を非公開にして、現在の内容を下書きとして保存しますか？'))return
@@ -276,6 +371,11 @@ function setup(){
           seen.add(key);return true
         })
       }
+      if(!home){
+        const keep=new Set(doc.blocks.filter(b=>b.type==='image').map(b=>b.id))
+        if(action==='draft')for(const b of entry.published?.blocks||[])if(b.type==='image')keep.add(b.id)
+        if(savedImages.some(id=>!keep.has(id))&&!confirm('今回の保存で使わなくなる画像はサーバーから削除されます。元の画像を手元に保管しましたか？'))return
+      }
       form.set('entry',JSON.stringify({doc:saved,slug,version,action}))
       for(const b of doc.blocks||[])if(b.type==='image'&&files.has(b.id))form.set(b.id,files.get(b.id).blob,'image')
       const result=await api('save',form)
@@ -289,6 +389,7 @@ function setup(){
         if(home)$('#brand').textContent=doc.name
       }
       if(action==='unpublish')entry.published=null
+      rememberImages()
       changed=false
       status()
       msg({draft:'下書きを保存しました。',publish:'公開しました。',unpublish:'非公開にしました。'}[action])
@@ -323,7 +424,7 @@ function setup(){
     button('＋ 画像',()=>file(entry.doc.blocks.length,false)),button('＋ その他',()=>choose(entry.doc.blocks.length)))
   const leave=()=>!changed||confirm('保存していない変更を破棄しますか？')
   $('#back').onclick=()=>{if(leave())dashboard()}
-  $('#filter').oninput=list
+  $('#filter').oninput=refresh
   $('#new').onclick=()=>open()
   $('#settings').onclick=()=>open('home')
   $('#logout').onclick=()=>{if(leave())run(async()=>{await api('logout','');changed=false;location.replace('/admin/')})}

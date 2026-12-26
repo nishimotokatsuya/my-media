@@ -35,9 +35,9 @@ export function compileDictionary(input){
     const prior=byTitle.get(name)
     if(record.length!==header.length || !id || !name || !word || word.length>80 ||
       !domains.includes(area) || !['A','B','C'].includes(level) ||
-      (prior&&(prior.id!==id || prior.area!==area)) || (ids.has(id)&&ids.get(id)!==name))
+      (prior&&(prior.id!==id || prior.area!==area)) || (ids.has(id)&&ids.get(id).name!==name))
       throw Error('検索辞書のデータに矛盾があります。行番号 '+(i+2))
-    ids.set(id,name)
+    ids.set(id,{name,title})
     const item=prior||{id,area,terms:new Map()}
     const previous=item.terms.get(word)
     if(!previous || level<previous)item.terms.set(word,level)
@@ -45,21 +45,22 @@ export function compileDictionary(input){
   }
   const stats={rows:data.length,articles:byTitle.size,A:0,B:0,C:0}
   const entries=[]
-  for(const [key,{area,terms}] of byTitle){
-    const entry={area,A:[],B:[]}
+  for(const {id,area,terms} of byTitle.values()){
+    const entry={id,title:ids.get(id).title,area,A:[],B:[]}
     for(const [word,level] of terms){
       stats[level]++
       // Indirect terms require manual context. Never use them by themselves.
       if(level!=='C')entry[level].push(word)
     }
-    entries.push([key,entry])
+    entries.push([id,entry])
   }
   return {entries,stats}
 }
 
-// Match the public title and its approved areas only. Do not change the saved draft.
-export function enrich(listing,bank){
-  const item=bank.get(normalize(listing.title))
+// Only an explicit editorial selection can connect this stable article URL
+// to a dictionary topic. Never send the internal ID to public readers.
+export function enrich(listing,bank,topic){
+  const item=bank.get(topic)
   if(!item || !listing.areas.includes(item.area))return listing
   const used=new Set([listing.title,listing.headline,...listing.keywords,...listing.related].map(normalize))
   const aliases={A:item.A.filter(k=>!used.has(k)),B:item.B.filter(k=>!used.has(k))}

@@ -1,7 +1,7 @@
 import assets from './.build/assets.mjs'
 import terms from './.build/terms.mjs'
 import {enrich} from './dictionary.mjs'
-import {listing, slugOK, imageId, normalize} from './model.mjs'
+import {listing, slugOK, imageId} from './model.mjs'
 import {homeHTML, articleHTML, siteRoot} from './render.mjs'
 import {Problem, validate, check, picture} from './validate.mjs'
 
@@ -100,6 +100,11 @@ async function save(req,db){
   check((old?.version??0)===version,conflict,409)
   check(action!=='unpublish'||old?.published,'公開状態を確認してください。')
   const doc=validate(data.doc,home,action==='publish')
+  if(doc.topic && action==='publish'){
+    const choice=terms.get(doc.topic)
+    check(choice,'選択した検索辞書のテーマを確認できません。下書き保存し、辞書を確認してください。')
+    check(doc.areas.includes(choice.area),'選んだテーマの主領域「'+choice.area+'」を選ぶか、辞書の連携を解除してください。')
+  }
   const raw=JSON.stringify(doc)
   const live=action==='publish'?raw:action==='draft'?old?.published??null:null
   const idx=home||!live?null:action==='publish'?JSON.stringify(listing(slug,doc)):old.listing
@@ -134,6 +139,26 @@ async function siteData(db){
   const row=await db.prepare("SELECT published FROM entries WHERE slug='home'").first()
   return JSON.parse(row.published)
 }
+// Only called after session validation. Do not load drafts, image bodies or
+// complete search indices into the article list. Counts are never public.
+async function dashboard(db){
+  const fields=`SELECT e.slug,json_extract(e.draft,'$.title') title,
+    json_extract(e.published,'$.title') liveTitle,json_extract(e.draft,'$.areas') areas,
+    e.published IS NOT NULL AS live,e.dirty,e.updated`
+  const where=" WHERE e.slug!='home' ORDER BY e.updated DESC,e.slug"
+  let rows,counts=true
+  try{
+    rows=(await db.prepare(fields+`,COALESCE(a.web_opens,0) web,COALESCE(a.search_opens,0) search
+      FROM entries e LEFT JOIN article_opens a ON e.slug=a.slug`+where).all()).results
+  }catch{
+    // Preserve editing during a staged migration. Unknown counts are not zero.
+    counts=false
+    rows=(await db.prepare(fields+' FROM entries e'+where).all()).results
+  }
+  const articles=rows.map(r=>({...r,areas:JSON.parse(r.areas||'[]')}))
+  const topics=Array.from(terms.values(),({id,title,area})=>({id,title,area}))
+  return json({articles,counts,topics,name:(await siteData(db)).name})
+}
 async function admin(req,env,path){
   const db=env.DB,post=req.method==='POST'
   const root=path==='/admin'||path==='/admin/'
@@ -163,8 +188,7 @@ async function admin(req,env,path){
     if(path==='/admin/editor.js')return response(assets.editor,'text/javascript; charset=utf-8')
     if(path.startsWith('/admin/media/'))return media(db,path.slice(13),true)
     if(path==='/admin/list'){
-      const {results}=await db.prepare("SELECT slug,json_extract(draft,'$.title') title,json_extract(published,'$.title') liveTitle, published IS NOT NULL AS live,dirty,updated FROM entries WHERE slug!='home' ORDER BY updated DESC").all()
-      return json({articles:results,name:(await siteData(db)).name})
+      return dashboard(db)
     }
     if(path.startsWith('/admin/edit/')){
       const slug=path.slice(12)
@@ -210,13 +234,13 @@ async function articles(db,popular){
     }
   }
   const expand=!popular&&terms.size>0
-  const columns=expand?"listing,json_extract(listing,'$.title') AS title":"listing"
+  const columns=expand?"listing,json_extract(published,'$.topic') AS topic":"listing"
   const {results}=await db.prepare('SELECT '+columns+' FROM entries WHERE listing IS NOT NULL AND published IS NOT NULL ORDER BY updated DESC,slug ASC').all()
   if(expand){
     for(const row of results){
-      if(!terms.has(normalize(row.title)))continue
+      if(!terms.has(row.topic))continue
       const listing=JSON.parse(row.listing)
-      const expanded=enrich(listing,terms)
+      const expanded=enrich(listing,terms,row.topic)
       if(expanded!==listing)row.listing=JSON.stringify(expanded)
     }
   }

@@ -21,11 +21,32 @@
       <h1>記事一覧</h1>
       <button class="primary" id="new">＋ 新しい記事</button>
     </div>
-    <div class="row split filter">
-      <input type="search" id="filter" aria-label="記事名で絞り込む" placeholder="記事名で絞り込む">
-      <button id="settings">サイトの文言を編集</button>
+    <div class="row split dash-info">
+      <p id="overview" aria-live="polite">読み込んでいます…</p>
+      <button id="settings" class="quiet">サイトの文言を編集</button>
     </div>
+    <div class="filter">
+      <input type="search" id="filter" aria-label="タイトルや記事IDで検索" placeholder="タイトルや記事IDで検索">
+      <select id="filter-state" aria-label="公開状態">
+        <option value="">すべての状態</option>
+        <option value="draft">下書きのみ</option>
+        <option value="live">公開中すべて</option>
+        <option value="changed">公開中・下書きあり</option>
+        <option value="original">既存ページ</option>
+      </select>
+      <select id="filter-area" aria-label="編集中の領域"><option value="">すべての領域</option></select>
+      <select id="sort" aria-label="並び順">
+        <option value="updated">更新が新しい順</option>
+        <option value="popular">閲覧数が多い順</option>
+      </select>
+    </div>
+    <div class="row split result-info"><span id="total" role="status"></span><button id="clear" class="quiet">絞り込みを解除</button></div>
     <div class="card list" id="list"></div>
+    <nav class="row pages" aria-label="記事一覧のページ" id="pages" hidden>
+      <button id="prev">前へ</button><span id="page"></span><button id="next">次へ</button>
+    </nav>
+    <p class="muted" id="count-note"></p>
+    <p class="muted">領域は下書きの内容で絞り込みます。既存ページは記事数に含めず、一覧から確認・編集できます。</p>
     <p class="muted">下書きは管理画面だけに表示されます。公開中の記事を開いても、更新を公開するまで読者には元の記事が表示されます。</p>
     <p class="muted">30分間操作しないと画面がロックされます。作業を中断するときは、下書きを保存してからログアウトしてください。</p>
   </section>
@@ -53,6 +74,7 @@
         <section class="card state">
           <div class="row split"><h2>公開状態</h2><span id="state" class="chip"></span></div>
           <p class="muted" id="detail"></p>
+          <p class="muted" id="entry-id"></p>
           <a id="live" target="_blank" rel="noopener" hidden>公開中のページ ↗</a>
           <button id="reset" class="quiet" hidden>公開版を編集欄に戻す</button>
           <button id="unpublish" class="quiet danger" hidden>記事を非公開にする</button>
@@ -60,12 +82,17 @@
         <div id="meta">
           <section class="card">
             <h2>検索結果の表示</h2>
+            <button id="suggest" class="quiet">タイトルと本文から空欄を埋める</button>
             <label>見出し（記事の概要）<textarea id="headline" maxlength="200" rows="2" placeholder="どんなことがわかる記事ですか？"></textarea></label>
             <label>短い説明文<textarea id="summary" maxlength="400" rows="4" placeholder="見出しの下に表示されます"></textarea></label>
           </section>
           <section class="card">
             <h2>関連する5領域</h2>
             <div id="areas"></div>
+            <label id="topic-label" hidden>検索辞書のテーマ（任意）
+              <select id="topic"><option value="">連携しない</option></select>
+            </label>
+            <p class="muted" id="topic-hint" hidden></p>
             <label>関連キーワード<input id="keywords" placeholder="例　着替え、両手の協調"></label>
             <label>検索用の関連語<input id="related" placeholder="例　服の着脱、ぼたん"></label>
             <p class="muted">「、」で区切ります。検索用の関連語は記事に表示されません。</p>
