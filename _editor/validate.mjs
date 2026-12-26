@@ -64,12 +64,59 @@ export function validate(doc,home,live){
   check(JSON.stringify(data).length<=65000,'記事が長すぎます。記事を分けてください。')
   return data
 }
+// Validate the containers produced by canvas, before sending bytes to D1.
+// These are bounded structural checks, not a substitute for a full decoder.
+function jpegDimensions(b){
+  if(b[0]!==255||b[1]!==216||b.at(-2)!==255||b.at(-1)!==217)return
+  const u16=i=>b[i]*256+b[i+1]
+  let size
+  for(let p=2;p+4<b.length;){
+    if(b[p++]!==255)return
+    while(b[p]===255)p++
+    const marker=b[p++],n=u16(p)
+    if(!n||n<2||p+n>b.length-2)return
+    if([0xc0,0xc1,0xc2].includes(marker)){
+      if(size||n<11||b[p+2]!==8||n!==8+3*b[p+7])return
+      size=[u16(p+5),u16(p+3)]
+    }
+    if(marker===0xda){
+      if(n<8||n!==6+2*b[p+2]||p+n>=b.length-2)return
+      return size
+    }
+    p+=n
+  }
+}
+function webpDimensions(b){
+  const text=i=>String.fromCharCode(...b.subarray(i,i+4))
+  const u24=i=>b[i]+256*b[i+1]+65536*b[i+2]
+  const u32=i=>u24(i)+16777216*b[i+3]
+  if(text(0)!=='RIFF'||text(8)!=='WEBP'||u32(4)!==b.length-8)return
+  let canvas,size
+  for(let p=12;p<b.length;){
+    if(p+8>b.length)return
+    const tag=text(p),n=u32(p+4),i=p+8
+    p=i+n+(n%2)
+    if(p>b.length||tag==='ANIM'||tag==='ANMF')return
+    if(tag==='VP8X'){
+      if(i!==20||n!==10||(b[i]&2))return
+      canvas=[u24(i+4)+1,u24(i+7)+1]
+    }else if(tag==='VP8 '){
+      if(size||n<=10||(b[i]&1)||u24(i+3)!==0x2a019d)return
+      size=[(b[i+6]+256*b[i+7])&16383,(b[i+8]+256*b[i+9])&16383]
+    }else if(tag==='VP8L'){
+      if(size||n<=5||b[i]!==0x2f||b[i+4]>>5)return
+      const bits=u32(i+1)
+      size=[(bits&16383)+1,((bits>>>14)&16383)+1]
+    }
+  }
+  if(canvas&&canvas.some((n,i)=>size?.[i]!==n))return
+  return size
+}
 export async function picture(file){
-  check(file && file.size>12 && file.size<=640000,'圧縮後の画像は640KB以内にしてください。',413)
-  const data=await file.arrayBuffer(), b=new Uint8Array(data)
-  const ascii=(i,n)=>String.fromCharCode(...b.slice(i,i+n))
-  const webp=ascii(0,4)==='RIFF' && ascii(8,4)==='WEBP' && ['VP8 ','VP8L','VP8X'].includes(ascii(12,4))
-  const jpeg=b[0]===255 && b[1]===216 && b[2]===255 && b.at(-2)===255 && b.at(-1)===217
-  check((file.type==='image/webp'&&webp)||(file.type==='image/jpeg'&&jpeg),'画像形式を確認してください。')
+  check(file instanceof Blob&&file.size>12&&file.size<=640000,'圧縮後の画像は640KB以内にしてください。',413)
+  const data=await file.arrayBuffer(),b=new Uint8Array(data)
+  const size=file.type==='image/webp'?webpDimensions(b):file.type==='image/jpeg'?jpegDimensions(b):null
+  check(size,'画像形式を確認してください。画像を選び直してから保存してください。')
+  check(size.every(n=>n>0&&n<=1600),'画像の長辺は1,600ピクセル以内にしてください。')
   return [file.type,data]
 }

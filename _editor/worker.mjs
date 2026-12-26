@@ -96,7 +96,7 @@ async function save(req,db){
   const {version,slug,action}=data
   const home=slug==='home'
   check(['draft','publish','unpublish'].includes(action)&&!(home&&action==='unpublish'),'操作を確認してください。')
-  const old=await db.prepare('SELECT version,published,listing FROM entries WHERE slug=?').bind(slug).first()
+  const old=await db.prepare('SELECT version,draft,published,listing FROM entries WHERE slug=?').bind(slug).first()
   check((old?.version??0)===version,conflict,409)
   check(action!=='unpublish'||old?.published,'公開状態を確認してください。')
   const doc=validate(data.doc,home,action==='publish')
@@ -134,9 +134,17 @@ async function save(req,db){
       const [mime,bytes]=await picture(file)
       statements.push(db.prepare('INSERT INTO media VALUES (?,?,?,?)').bind(b.id,slug,mime,new Uint8Array(bytes).toBase64()))
     }
-    // Images still used by either the published copy or its draft must remain available.
-    const keep=new Set([...(live?JSON.parse(live).blocks:[]),...doc.blocks].filter(b=>b.type==='image').map(b=>b.id))
-    for(const id of known)if(!keep.has(id))statements.push(db.prepare('DELETE FROM media WHERE slug=? AND id=?').bind(slug,id))
+    // Match the user's confirmation to exactly the references removed by this
+    // edit. Never sweep unrelated storage, even if an older client left it behind.
+    const images=(draft,published)=>new Set([...draft.blocks,...(published?JSON.parse(published).blocks:[])]
+      .filter(b=>b.type==='image').map(b=>b.id))
+    const before=old?images(JSON.parse(old.draft),old.published):new Set()
+    const keep=images(doc,live)
+    const removed=[...before].filter(id=>!keep.has(id))
+    const confirmed=data.removeImages??[]
+    check(Array.isArray(confirmed)&&confirmed.length===removed.length&&removed.every(id=>confirmed.includes(id)),
+      '画像の削除対象を確認できません。入力内容を控え、記事を開き直してください。',409)
+    for(const id of removed)statements.push(db.prepare('DELETE FROM media WHERE slug=? AND id=?').bind(slug,id))
   }
   try{await db.batch(statements)}catch(e){
     if(/constraint failed: entries\.(version|slug)/i.test(e.message))throw new Problem(conflict,409)

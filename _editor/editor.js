@@ -418,14 +418,22 @@ function setup(){
           seen.add(key);return true
         })
       }
+      let removeImages=[]
       if(!home){
         const keep=new Set(doc.blocks.filter(b=>b.type==='image').map(b=>b.id))
         if(action==='draft')for(const b of entry.published?.blocks||[])if(b.type==='image')keep.add(b.id)
-        if(savedImages.some(id=>!keep.has(id))&&!confirm('今回の保存で使わなくなる画像はサーバーから削除されます。元の画像を手元に保管しましたか？'))return
+        removeImages=[...new Set(savedImages)].filter(id=>!keep.has(id))
+        if(removeImages.length&&!confirm('下書きと公開版の両方から外れる画像が'+removeImages.length+'枚あります。元の画像を保管済みですか？ 保存するとこの'+removeImages.length+'枚をサーバーから削除します。'))return
       }
-      form.set('entry',JSON.stringify({doc:saved,slug,version,action}))
-      for(const b of doc.blocks||[])if(b.type==='image'&&files.has(b.id))form.set(b.id,files.get(b.id).blob,'image')
+      form.set('entry',JSON.stringify({doc:saved,slug,version,action,removeImages}))
+      for(const b of doc.blocks||[]){
+        const file=b.type==='image'&&files.get(b.id)
+        if(file?.blob)form.set(b.id,file.blob,'image')
+      }
       const result=await api('save',form)
+      // Keep the local preview URL, but don't send the same file again.
+      // If the save fails the blob is still available for a retry.
+      for(const file of files.values())delete file.blob
       Object.assign(entry,result)
       if(!home)for(const field of ['keywords','related']){
         doc[field]=saved[field]
