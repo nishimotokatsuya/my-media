@@ -6,6 +6,7 @@
     "prepare:local": "node build.mjs && wrangler d1 execute scope-articles --local --file=.build/init.sql",
     "dev": "wrangler dev --local",
     "bundle": "wrangler deploy --dry-run --outdir .build/compiled",
+    "test:recovery": "node build.mjs && node tests/recovery.cjs",
     "test": "npm run bundle && node tests/permissions.cjs && node tests/access.cjs && node tests/images.cjs && node tests/dashboard.cjs && node tests/pagination.cjs && node tests/browser.cjs && node tests/popularity.cjs && node tests/discovery.cjs && node tests/revalidate.cjs && node tests/results.cjs && node tests/format.cjs"
   },
   "devDependencies": {

@@ -11,3 +11,5 @@ node_modules/
 /private/
 *.csv
 *.xlsx
+*.backup.sql
+*.restore.sql
