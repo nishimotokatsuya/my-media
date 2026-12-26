@@ -92,12 +92,13 @@
       font-size: 1rem;
     }
 
-    .search-input::placeholder { color: #89969b; }
+    .search-input::placeholder { color: var(--muted); opacity: 1; }
 
     .search-input:focus-visible,
     .search-button:focus-visible,
+    .result-title:focus-visible,
     .domain-link:focus-visible {
-      outline: 3px solid #8dbbd0;
+      outline: 3px solid var(--accent);
       outline-offset: 3px;
     }
 
@@ -115,7 +116,7 @@
 
     .search-note {
       margin: 10px 0 0;
-      color: #5f737d;
+      color: #5c707a;
       font-size: .88rem;
     }
 
@@ -178,8 +179,11 @@
     }
 
     .search-results {
+      overflow-wrap: anywhere;
       margin-top: 28px;
     }
+
+    .search-results .search-button { margin-top: 18px; }
 
     .results-heading {
       margin: 0 0 14px;
@@ -207,7 +211,7 @@
       padding: 18px;
       border-radius: 12px;
       background: var(--soft);
-      color: var(--muted);
+      color: #647177;
     }
 
     .site-footer {

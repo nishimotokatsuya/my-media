@@ -12,9 +12,9 @@ button:disabled{cursor:default;opacity:.38}
 .primary:hover{background:#284f5d}
 .quiet{background:transparent;border:0;padding:4px;min-height:34px}
 .danger,#error{color:#a63b31}
-:focus-visible{outline:3px solid #73a8bd;outline-offset:3px}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 input:not([type=checkbox]),textarea{display:block;width:100%;margin-top:6px;border:1px solid #cbdce1;border-radius:8px;background:white;padding:10px 12px;line-height:1.7;font-weight:400;font-size:16px;min-width:0}
-input::placeholder,textarea::placeholder{color:#788a91;font-size:14px}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:1;font-size:14px}
 textarea{resize:vertical;min-height:66px;field-sizing:content}
 label{display:block;font-size:14px;font-weight:600}
 label+label,label+h2,#areas+label{margin-top:20px}
