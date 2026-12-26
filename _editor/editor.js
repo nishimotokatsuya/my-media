@@ -1,6 +1,7 @@
 'use strict'
 const $=s=>document.querySelector(s)
 const byId=id=>document.getElementById(id)
+const normalize=s=>s.normalize('NFKC').toLocaleLowerCase('ja').replace(/\s+/g,'').replace(/[ぁ-ゖ]/g,c=>String.fromCharCode(c.charCodeAt(0)+96))
 const el=(tag,cls,text)=>{
   const node=document.createElement(tag)
   if(cls)node.className=cls
@@ -253,15 +254,36 @@ function setup(){
       if(noAlt){noAlt.focus();return msg('画像の説明を入力してください。',true)}
       if(!entry.doc.areas.length){$('#areas input').focus();return msg('関連する領域を選んでください。',true)}
     }
-    if(action==='publish'&&!confirm('現在の編集内容をサイトに公開しますか？'))return
     if(action==='unpublish'&&!confirm('公開中の記事を非公開にして、現在の内容を下書きとして保存しますか？'))return
     run(async()=>{
       const form=new FormData()
       const {doc,version,slug}=entry
-      form.set('entry',JSON.stringify({doc,slug,version,action}))
+      if(action==='publish'){
+        let duplicate=false
+        if(!home){
+          const title=normalize(doc.title)
+          const {articles}=await api('list')
+          duplicate=articles.some(a=>a.slug!==slug && [a.title,a.liveTitle].some(t=>t&&normalize(t)===title))
+        }
+        if(!confirm(duplicate?'同じタイトルの別の記事があります。このまま公開しますか？':'現在の編集内容をサイトに公開しますか？'))return
+      }
+      const saved={...doc}
+      if(!home){
+        const seen=new Set()
+        for(const field of ['keywords','related'])saved[field]=doc[field].filter(word=>{
+          const key=normalize(word)
+          if(!key||seen.has(key))return false
+          seen.add(key);return true
+        })
+      }
+      form.set('entry',JSON.stringify({doc:saved,slug,version,action}))
       for(const b of doc.blocks||[])if(b.type==='image'&&files.has(b.id))form.set(b.id,files.get(b.id).blob,'image')
       const result=await api('save',form)
       Object.assign(entry,result)
+      if(!home)for(const field of ['keywords','related']){
+        doc[field]=saved[field]
+        byId(field).value=saved[field].join('、')
+      }
       if(action==='publish'){
         entry.published=structuredClone(doc)
         if(home)$('#brand').textContent=doc.name

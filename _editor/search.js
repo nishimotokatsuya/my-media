@@ -7,7 +7,10 @@ const normalize=s=>s.normalize('NFKC').toLocaleLowerCase('ja').replace(/\s+/g,''
 function rank(a,q){
   if(normalize(a.title).includes(q)) return 3
   if(normalize(a.body).includes(q)) return 2
-  return [a.headline,a.summary,...a.keywords,...a.related].some(s=>normalize(s).includes(q))?1:0
+  if([a.headline,a.summary,...a.keywords,...a.related].some(s=>normalize(s).includes(q)))return 1
+  // Exact aliases only: a short substring of an ambiguous term is too broad.
+  if(a.aliases?.A.includes(q))return 0.8
+  return a.aliases?.B.includes(q)?0.6:0
 }
 function text(tag,cls,value){
   const el=document.createElement(tag);el.className=cls;el.textContent=value;return el

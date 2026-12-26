@@ -1,6 +1,8 @@
 import assets from './.build/assets.mjs'
-import {listing, slugOK, imageId} from './model.mjs'
-import {homeHTML, articleHTML} from './render.mjs'
+import terms from './.build/terms.mjs'
+import {enrich} from './dictionary.mjs'
+import {listing, slugOK, imageId, normalize} from './model.mjs'
+import {homeHTML, articleHTML, siteRoot} from './render.mjs'
 import {Problem, validate, check, picture} from './validate.mjs'
 
 const cookieName='__Host-scope'
@@ -161,7 +163,7 @@ async function admin(req,env,path){
     if(path==='/admin/editor.js')return response(assets.editor,'text/javascript; charset=utf-8')
     if(path.startsWith('/admin/media/'))return media(db,path.slice(13),true)
     if(path==='/admin/list'){
-      const {results}=await db.prepare("SELECT slug,json_extract(draft,'$.title') title, published IS NOT NULL AS live,dirty,updated FROM entries WHERE slug!='home' ORDER BY updated DESC").all()
+      const {results}=await db.prepare("SELECT slug,json_extract(draft,'$.title') title,json_extract(published,'$.title') liveTitle, published IS NOT NULL AS live,dirty,updated FROM entries WHERE slug!='home' ORDER BY updated DESC").all()
       return json({articles:results,name:(await siteData(db)).name})
     }
     if(path.startsWith('/admin/edit/')){
@@ -207,8 +209,24 @@ async function articles(db,popular){
       console.warn('Article ranking unavailable. Showing recent articles.')
     }
   }
-  const {results}=await db.prepare('SELECT listing FROM entries WHERE listing IS NOT NULL AND published IS NOT NULL ORDER BY updated DESC,slug ASC').all()
+  const expand=!popular&&terms.size>0
+  const columns=expand?"listing,json_extract(listing,'$.title') AS title":"listing"
+  const {results}=await db.prepare('SELECT '+columns+' FROM entries WHERE listing IS NOT NULL AND published IS NOT NULL ORDER BY updated DESC,slug ASC').all()
+  if(expand){
+    for(const row of results){
+      if(!terms.has(normalize(row.title)))continue
+      const listing=JSON.parse(row.listing)
+      const expanded=enrich(listing,terms)
+      if(expanded!==listing)row.listing=JSON.stringify(expanded)
+    }
+  }
   return output(results,'recent')
+}
+async function sitemap(db){
+  const {results}=await db.prepare("SELECT slug FROM entries WHERE published IS NOT NULL AND slug!='home' ORDER BY slug").all()
+  const urls=[siteRoot,...results.filter(r=>slugOK.test(r.slug)).map(r=>siteRoot+r.slug+'.html')]
+  return response('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+
+    urls.map(u=>'<url><loc>'+u+'</loc></url>').join('\n')+'\n</urlset>','application/xml; charset=utf-8')
 }
 async function dispatch(req,env,ctx){
   const path=new URL(req.url).pathname,db=env.DB
@@ -216,6 +234,8 @@ async function dispatch(req,env,ctx){
   if(path==='/admin'||path.startsWith('/admin/'))return admin(req,env,path)
   check(req.method!=='POST','許可されていない操作です。',405)
   if(path==='/'||path==='/index.html')return response(homeHTML(await siteData(db)))
+  if(path==='/robots.txt')return response('User-agent: *\nDisallow: /admin\nDisallow: /articles.json\nSitemap: '+siteRoot+'sitemap.xml\n','text/plain; charset=utf-8')
+  if(path==='/sitemap.xml')return sitemap(db)
   if(path==='/style.css')return response(assets.legacyCss,'text/css; charset=utf-8')
   if(path==='/search.js')return response(assets.search,'text/javascript; charset=utf-8')
   if(path==='/articles.json')return articles(db,new URL(req.url).searchParams.get('order')==='popular')
@@ -224,7 +244,7 @@ async function dispatch(req,env,ctx){
   if(path.endsWith('.html')&&slugOK.test(slug)){
     const row=await db.prepare('SELECT published FROM entries WHERE slug=?').bind(slug).first()
     if(row?.published){
-      const page=response(articleHTML(await siteData(db),JSON.parse(row.published)))
+      const page=response(articleHTML(await siteData(db),JSON.parse(row.published),false,slug))
       const source=openSource(req)
       if(source)ctx.waitUntil(recordOpen(db,slug,source).catch(()=>console.warn('Article count unavailable.')))
       return page

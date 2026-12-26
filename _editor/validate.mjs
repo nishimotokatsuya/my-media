@@ -1,4 +1,4 @@
-import {defaults,domains,fields,imageId} from './model.mjs'
+import {defaults,domains,fields,imageId,normalize} from './model.mjs'
 export class Problem extends Error {
   constructor(message,status=400){super(message); this.status=status}
 }
@@ -10,9 +10,17 @@ function str(s,n,required=false){
   check(!required || s.trim(),'公開に必要な項目を入力してください。')
   return s.trim()
 }
-function tags(values){
-  check(Array.isArray(values)&&values.length<=50,'キーワードは50個までです。')
-  return [...new Set(values.map(x=>str(x,80)).filter(Boolean))]
+function tags(values,seen=new Set()){
+  check(Array.isArray(values)&&values.length<=500,'キーワードを確認してください。')
+  const result=[]
+  for(const value of values){
+    const term=str(value,80),key=normalize(term)
+    if(!key || seen.has(key))continue
+    seen.add(key)
+    result.push(term)
+  }
+  check(result.length<=50,'キーワードは50個までです。')
+  return result
 }
 export function validate(doc,home,live){
   check(doc && typeof doc==='object','内容を確認してください。')
@@ -35,8 +43,9 @@ export function validate(doc,home,live){
   check(areas.every(s=>domains.includes(s)),'領域を確認してください。')
   check(!live || areas.length,'関連する領域を1つ以上選んでください。')
   check(!live || blocks.some(b=>!['heading','subheading','image'].includes(b.type)),'記事本文を入力してください。')
+  const seen=new Set()
   const data={title:str(doc.title,150,true),headline:str(doc.headline,200,live),
-    summary:str(doc.summary,400,live),blocks,areas,keywords:tags(doc.keywords),related:tags(doc.related)}
+    summary:str(doc.summary,400,live),blocks,areas,keywords:tags(doc.keywords,seen),related:tags(doc.related,seen)}
   check(JSON.stringify(data).length<=65000,'記事が長すぎます。記事を分けてください。')
   return data
 }

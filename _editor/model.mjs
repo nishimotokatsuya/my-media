@@ -17,3 +17,4 @@ export function listing(slug, doc) {
   const body=doc.blocks.flatMap(b => fields[b.type].filter(k=>k!=='id').map(k=>b[k])).join('\n')
   return {url:'/'+slug+'.html',title,headline,summary,keywords,related,areas,body}
 }
+export const normalize=s=>s.normalize('NFKC').toLocaleLowerCase('ja').replace(/\s+/g,'').replace(/[ぁ-ゖ]/g,c=>String.fromCharCode(c.charCodeAt(0)+96))

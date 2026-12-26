@@ -1,6 +1,17 @@
 import assets from './.build/assets.mjs'
 import {keys,domains,defaults} from './model.mjs'
 
+export const siteRoot='https://ryouikuscope.com/'
+function metadata(name,title,description,slug,image){
+  const url=siteRoot+(slug?slug+'.html':'')
+  const tags={type:slug?'article':'website',url,site_name:name,title,description,locale:'ja_JP'}
+  if(image){
+    tags.image=siteRoot+'media/'+image.id
+    tags['image:alt']=image.alt
+  }
+  return '<link rel="canonical" href="'+esc(url)+'">'+Object.entries(tags)
+    .map(([key,value])=>'<meta property="og:'+key+'" content="'+esc(value)+'">').join('')
+}
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const lines=v=>esc(v).replaceAll('\n','<br>')
 const items=v=>'<ul>'+v.split('\n').filter(Boolean).map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul>'
@@ -10,9 +21,10 @@ export function homeHTML(site,preview=false) {
   // One pass: the editor's text can contain any other label verbatim.
   const fields=Object.keys(defaults).sort((a,b)=>defaults[b].length-defaults[a].length)
   const re=new RegExp(fields.map(k=>defaults[k]).join('|'),'g')
-  return html.replace(re,s=>esc(site[fields.find(k=>defaults[k]===s)]))
+  const page=html.replace(re,s=>esc(site[fields.find(k=>defaults[k]===s)]))
+  return preview?page:page.replace('</head>',()=>metadata(site.name,site.name,site.description)+'</head>')
 }
-export function articleHTML(site,doc,preview=false) {
+export function articleHTML(site,doc,preview=false,slug='') {
   const name=esc(site.name),title=esc(doc.title)
   let out='',section=false,group=false,headings=0
   function closeAbilities(){if(group) out+='</div>'; group=false}
@@ -59,6 +71,7 @@ export function articleHTML(site,doc,preview=false) {
   return '<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8">'+
     '<meta name="viewport" content="width=device-width, initial-scale=1">'+
     '<meta name="description" content="'+esc(doc.summary)+'"><title>'+title+'｜'+name+'</title>'+
+    (preview?'':metadata(site.name,doc.title,doc.summary,slug,doc.blocks.find(b=>b.type==='image')))+
     '<style>'+assets.articleStyle+
     'main,.tag-list li{overflow-wrap:anywhere}.tag-list a{color:inherit;text-decoration:none}.tag-list a:hover{text-decoration:underline}'+
     'figure{margin:22px 0}figure img{display:block;max-width:100%;height:auto;margin:auto;border-radius:12px}figcaption{text-align:center;color:var(--muted);font-size:.88rem;margin-top:6px}</style></head>'+

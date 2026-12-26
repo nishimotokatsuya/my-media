@@ -1,5 +1,6 @@
 // Derive the templates and the initial, editable article from the existing site.
-import {readFileSync, writeFileSync, mkdirSync} from 'node:fs'
+import {readFileSync, writeFileSync, mkdirSync, existsSync} from 'node:fs'
+import {compileDictionary} from './dictionary.mjs'
 import {fileURLToPath} from 'node:url'
 import {listing, defaults} from './model.mjs'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
@@ -38,6 +39,11 @@ function insert(slug,doc,idx){
     ["'"+slug+"'",1,quote(doc),quote(doc),idx?quote(idx):'NULL',0,'unixepoch()*1000'].join(',')+');\n'
 }
 mkdirSync('.build',{recursive:true})
+const path='private/keywords.csv'
+const dictionary=existsSync(path)?compileDictionary(read(path)):null
+if(!dictionary && process.env.REQUIRE_DICTIONARY==='1')throw Error('非公開の検索辞書がありません。')
+console.log('Search dictionary:',dictionary?.stats??'not supplied')
+writeFileSync('.build/terms.mjs','export default new Map('+JSON.stringify(dictionary?.entries||[])+')\n')
 writeFileSync('.build/init.sql',read('schema.sql')+'\n'+read('migrations/0001_article_opens.sql')+'\n'+
   insert('home',defaults)+insert('button-support',seed,listing('button-support',seed)))
 const bundle={
