@@ -105,10 +105,20 @@ async function save(req,db){
     check(choice,'選択した検索辞書のテーマを確認できません。下書き保存し、辞書を確認してください。')
     check(doc.areas.includes(choice.area),'選んだテーマの主領域「'+choice.area+'」を選ぶか、辞書の連携を解除してください。')
   }
+  // A draft save must never change the public dates. Older live articles have
+  // no known publication date, so don't invent one from an import timestamp.
+  const now=Date.now()
+  if(!home){
+    const previous=old?.published?JSON.parse(old.published):null
+    if(previous?.publishedAt)doc.publishedAt=previous.publishedAt
+    else if(!previous&&action==='publish')doc.publishedAt=now
+    if(action==='publish')doc.modifiedAt=now
+    else if(previous?.modifiedAt)doc.modifiedAt=previous.modifiedAt
+  }
   const raw=JSON.stringify(doc)
   const live=action==='publish'?raw:action==='draft'?old?.published??null:null
   const idx=home||!live?null:action==='publish'?JSON.stringify(listing(slug,doc)):old.listing
-  const dirty=raw===live?0:1, now=Date.now()
+  const dirty=raw===live?0:1
   // A concurrent update must abort the entire D1 batch, including image changes.
   const statements=[old?
     db.prepare('UPDATE entries SET version=CASE WHEN version=? THEN version+1 ELSE NULL END,draft=?,published=?,listing=?,dirty=?,updated=? WHERE slug=?')
@@ -132,7 +142,7 @@ async function save(req,db){
     if(/constraint failed: entries\.(version|slug)/i.test(e.message))throw new Problem(conflict,409)
     throw e
   }
-  return json({slug,version:version+1,live:!!live,dirty,updated:now})
+  return json({slug,version:version+1,live:!!live,dirty,updated:now,publishedAt:doc.publishedAt,modifiedAt:doc.modifiedAt})
 }
 
 async function siteData(db){

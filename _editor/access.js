@@ -20,7 +20,9 @@
   async function api(path,body){
     const options={cache:'no-store',credentials:'same-origin',redirect:'error'}
     if(body!==undefined)Object.assign(options,{method:'POST',headers:{'X-Scope-Editor':'1'},body})
-    const res=await fetch('/admin/'+path,options)
+    let res
+    try{res=await fetch('/admin/'+path,options)}
+    catch{throw Error(path==='save'?'保存結果を確認できません。入力を残したまま通信を確認し、別のタブで保存状態を確認してください。':'通信できません。接続を確認してもう一度お試しください。')}
     if(res.status===401&&path!=='login')conceal()
     if(!(res.headers.get('content-type')||'').includes('application/json'))throw Error('通信を確認し、もう一度お試しください。')
     const json=await res.json()

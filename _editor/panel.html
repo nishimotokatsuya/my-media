@@ -78,6 +78,7 @@
         <section class="card state">
           <div class="row split"><h2>公開状態</h2><span id="state" class="chip"></span></div>
           <p class="muted" id="detail"></p>
+          <p class="muted" id="dates" hidden></p>
           <p class="muted" id="entry-id"></p>
           <a id="live" target="_blank" rel="noopener" hidden>公開中のページ ↗</a>
           <button id="reset" class="quiet" hidden>公開版を編集欄に戻す</button>
@@ -97,6 +98,8 @@
               <select id="topic"><option value="">連携しない</option></select>
             </label>
             <p class="muted" id="topic-hint" hidden></p>
+            <label>カテゴリー（任意）<input id="category" maxlength="60" placeholder="記事を整理するための分類名"></label>
+            <label id="cover-label" hidden>共有用のアイキャッチ画像<select id="cover"></select></label>
             <label>関連キーワード<input id="keywords" placeholder="例　着替え、両手の協調"></label>
             <label>検索用の関連語<input id="related" placeholder="例　服の着脱、ぼたん"></label>
             <p class="muted">「、」で区切ります。検索用の関連語は記事に表示されません。</p>
@@ -106,11 +109,11 @@
     </div>
   </section>
 </main>
-<dialog id="view">
+<dialog id="view" aria-label="プレビュー">
   <div class="row split"><h2>プレビュー</h2><div class="row"><button id="narrow">スマホ幅</button><button id="close">閉じる</button></div></div>
   <iframe title="記事プレビュー" sandbox="allow-same-origin"></iframe>
 </dialog>
-<dialog id="choose"><div class="row split"><h2>本文に追加</h2><button id="cancel" class="quiet">閉じる</button></div><div id="types"></div></dialog>
+<dialog id="choose" aria-label="本文に追加"><div class="row split"><h2>本文に追加</h2><button id="cancel" class="quiet">閉じる</button></div><div id="types"></div></dialog>
 <input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden>
 <dialog id="lock" aria-labelledby="lock-title">
   <h2 id="lock-title">管理画面をロックしました</h2>

@@ -30,9 +30,15 @@ export function validate(doc,home,live){
     check(b&&typeof b.type==='string'&&Object.hasOwn(fields,b.type),'未対応の項目があります。')
     const block={type:b.type}
     for(const k of fields[b.type]){
-      const limit=['text','items','after'].includes(k)?16000:300
+      const limit=k==='href'?2048:['text','items','after'].includes(k)?16000:300
       block[k]=str(b[k],limit,live && (['label','alt'].includes(k) ||
-        (k==='text' && b.type!=='example') || (b.type==='tips' && k==='items')))
+        (k==='text' && b.type!=='example') || (['tips','ordered'].includes(b.type) && k==='items')))
+    }
+    if(block.type==='link'&&(live||block.href)){
+      let url
+      try{url=new URL(block.href)}catch{}
+      check(url?.protocol==='https:'&&/^https:\/\//i.test(block.href)&&!url.username&&!url.password,
+        'リンク先は https:// から始まるURLを入力してください。')
     }
     if(block.type==='image')check(imageId.test(block.id),'画像を選び直してください。')
     return block
@@ -46,6 +52,11 @@ export function validate(doc,home,live){
   const seen=new Set()
   const data={title:str(doc.title,150,true),headline:str(doc.headline,200,live),
     summary:str(doc.summary,400,live),blocks,areas,keywords:tags(doc.keywords,seen),related:tags(doc.related,seen)}
+  if(doc.category)data.category=str(doc.category,60)
+  if(doc.cover){
+    check(ids.includes(doc.cover),'共有用の画像を選び直してください。')
+    data.cover=doc.cover
+  }
   if(doc.topic){
     check(typeof doc.topic==='string' && /^T[0-9]{3,8}$/.test(doc.topic),'検索辞書のテーマを選び直してください。')
     data.topic=doc.topic

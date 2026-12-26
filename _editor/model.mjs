@@ -8,13 +8,13 @@ export const defaults = {
 export const fields = {
   heading:['text'], paragraph:['text'], ability:['label','text'], subheading:['text'],
   example:['label','text','badge','items','after'], tips:['items'], note:['text'], caution:['text'],
-  image:['id','alt','caption']
+  strong:['text'], ordered:['items'], link:['label','href'], image:['id','alt','caption']
 }
 export const imageId = /^[a-f0-9]{32}$/
 export const slugOK = /^(button-support|post-[a-f0-9]{20})$/
 export function listing(slug, doc) {
   const {title,headline,summary,keywords,related,areas}=doc
-  const body=doc.blocks.flatMap(b => fields[b.type].filter(k=>k!=='id').map(k=>b[k])).join('\n')
+  const body=doc.blocks.flatMap(b => fields[b.type].filter(k=>k!=='id'&&k!=='href').map(k=>b[k])).join('\n')
   return {url:'/'+slug+'.html',title,headline,summary,keywords,related,areas,body}
 }
 export const normalize=s=>s.normalize('NFKC').toLocaleLowerCase('ja').replace(/\s+/g,'').replace(/[ぁ-ゖ]/g,c=>String.fromCharCode(c.charCodeAt(0)+96))

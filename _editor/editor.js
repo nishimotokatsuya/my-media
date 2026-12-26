@@ -22,10 +22,10 @@ function setup(){
   const fieldNames={name:'サイト名',description:'サイトの説明文',heading:'検索欄の見出し',
     placeholder:'入力欄の案内文',button:'検索ボタンの文字',note:'検索欄の説明文',areas:'5領域の見出し'}
   const types={paragraph:'本文',heading:'見出し',subheading:'小見出し',image:'画像',
-    tips:'箇条書き',ability:'解説カード',example:'事例カード',note:'補足',caution:'注意書き'}
+    strong:'太字の段落',ordered:'番号付きリスト',link:'リンク',tips:'箇条書き',ability:'解説カード',example:'事例カード',note:'補足',caution:'注意書き'}
   const fields={paragraph:['text'],heading:['text'],subheading:['text'],ability:['label','text'],
-    example:['label','text','badge','items','after'],tips:['items'],note:['text'],caution:['text'],image:['alt','caption']}
-  const labels={label:'見出し',text:'文章',badge:'リストの見出し',items:'箇条書き（1行に1項目）',after:'リストの後の文章',
+    example:['label','text','badge','items','after'],strong:['text'],ordered:['items'],link:['label','href'],tips:['items'],note:['text'],caution:['text'],image:['alt','caption']}
+  const labels={href:'リンク先（https:// から始まるURL）',label:'見出し',text:'文章',badge:'リストの見出し',items:'箇条書き（1行に1項目）',after:'リストの後の文章',
     alt:'画像の説明（読み上げ用・公開時必須）',caption:'画像下の説明文（任意）'}
   const domains=['健康・生活','運動・感覚','認知・行動','言語・コミュニケーション','人間関係・社会性']
   const files=new Map()
@@ -203,6 +203,10 @@ function setup(){
   }
   function status(){
     const live=!!entry.published
+    const liveDoc=entry.published
+    $('#dates').hidden=home||!live||!liveDoc?.modifiedAt
+    $('#dates').textContent=liveDoc?.modifiedAt?
+      (liveDoc.publishedAt?'公開　'+date(liveDoc.publishedAt)+'　':'')+'公開版更新　'+date(liveDoc.modifiedAt):''
     $('#entry-id').hidden=home
     $('#entry-id').textContent=home?'':'記事ID　'+entry.slug
     $('#state').textContent=changed?'未保存':state(live,entry.dirty)
@@ -246,6 +250,13 @@ function setup(){
         const input=byId(k), tags=Array.isArray(d[k])
         input.value=tags?d[k].join('、'):d[k]
         input.oninput=()=>{d[k]=tags?input.value.split(/[、,，]/).map(t=>t.trim()).filter(Boolean):input.value;mark()}
+      }
+      $('#category').value=d.category||''
+      $('#category').oninput=()=>{
+        const value=$('#category').value.trim()
+        if(value)d.category=value
+        else delete d.category
+        mark()
       }
       topicChoice(d)
       $('#areas').replaceChildren()
@@ -306,13 +317,26 @@ function setup(){
       }
       for(const k of fields[b.type]){
         const multi=['text','after','items'].includes(k)&&!['heading','subheading'].includes(b.type)
-        field(card,b,k,fields[b.type].length===1&&k==='text'?'':labels[k],multi,multi?16000:300)
+        const label=b.type==='link'&&k==='label'?'リンクの表示名':b.type==='ordered'?'番号付きリスト（1行に1項目）':labels[k]
+        field(card,b,k,fields[b.type].length===1&&k==='text'?'':label,multi,k==='href'?2048:multi?16000:300)
         if(fields[b.type].length===1&&k==='text')card.lastChild.lastChild.setAttribute('aria-label',name)
       }
       parent.append(card)
     }
     if(active!==undefined)parent.children[active]?.scrollIntoView({block:'center'})
     const used=new Set(arr.filter(b=>b.type==='image').map(b=>b.id))
+    const cover=$('#cover')
+    $('#cover-label').hidden=!used.size
+    if(!used.has(entry.doc.cover))delete entry.doc.cover
+    cover.replaceChildren(option('','先頭の画像を使う'))
+    let n=0
+    for(const id of used)cover.append(option(id,'本文の画像 '+(++n)+' 枚目'))
+    cover.value=entry.doc.cover||''
+    cover.onchange=()=>{
+      if(cover.value)entry.doc.cover=cover.value
+      else delete entry.doc.cover
+      mark()
+    }
     for(const [id,file] of files)if(!used.has(id)){
       URL.revokeObjectURL(file.url)
       files.delete(id)
@@ -351,6 +375,7 @@ function setup(){
     const id=uid()
     files.set(id,{blob,url:URL.createObjectURL(blob)})
     const arr=entry.doc.blocks,old=replacing?arr[insertAt]:null
+    if(old&&old.id===entry.doc.cover)entry.doc.cover=id
     arr.splice(insertAt,replacing?1:0,{type:'image',id,alt:old?.alt||'',caption:old?.caption||''})
     mark();blocks(insertAt)
   })
@@ -408,6 +433,8 @@ function setup(){
       }
       if(action==='publish'){
         entry.published=structuredClone(doc)
+        if(result.publishedAt)entry.published.publishedAt=result.publishedAt
+        if(result.modifiedAt)entry.published.modifiedAt=result.modifiedAt
         if(home)$('#brand').textContent=doc.name
       }
       if(action==='unpublish')entry.published=null

@@ -18,9 +18,13 @@ async function test(){
       doc.blocks.push({type:'image',alt:'表示テスト',caption:'',id})
       form.set(id,new Blob([image],{type:'image/jpeg'}),'photo.jpg')
     }
+    doc.cover='5'.repeat(32)
     form.set('entry',JSON.stringify({doc,slug:'button-support',version:1,action:'publish'}))
     const save=await fetch(origin+'/admin/save',{method:'POST',headers,body:form})
     assert.equal(save.status,200,await save.text())
+    const page=await (await fetch(origin+'/button-support.html')).text()
+    assert.ok(page.includes('property="og:image" content="https://ryouikuscope.com/media/'+doc.cover+'"'))
+    assert.ok(!page.includes('property="article:published_time"'),'No invented date for an imported article')
     for(let i=1;i<=8;i++){
       const read=await fetch(origin+'/media/'+String(i).repeat(32))
       assert.equal(read.status,200)

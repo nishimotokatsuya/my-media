@@ -2,19 +2,22 @@ import assets from './.build/assets.mjs'
 import {keys,domains,defaults} from './model.mjs'
 
 export const siteRoot='https://ryouikuscope.com/'
-function metadata(name,title,description,slug,image){
+function metadata(name,title,description,slug,image,doc){
   const url=siteRoot+(slug?slug+'.html':'')
   const tags={type:slug?'article':'website',url,site_name:name,title,description,locale:'ja_JP'}
+  if(doc?.category)tags['article:section']=doc.category
+  if(doc?.publishedAt)tags['article:published_time']=new Date(doc.publishedAt).toISOString()
+  if(doc?.modifiedAt)tags['article:modified_time']=new Date(doc.modifiedAt).toISOString()
   if(image){
     tags.image=siteRoot+'media/'+image.id
     tags['image:alt']=image.alt
   }
   return '<link rel="canonical" href="'+esc(url)+'">'+Object.entries(tags)
-    .map(([key,value])=>'<meta property="og:'+key+'" content="'+esc(value)+'">').join('')
+    .map(([key,value])=>'<meta property="'+(key.startsWith('article:')?key:'og:'+key)+'" content="'+esc(value)+'">').join('')
 }
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const lines=v=>esc(v).replaceAll('\n','<br>')
-const items=v=>'<ul>'+v.split('\n').filter(Boolean).map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul>'
+const items=(v,tag='ul')=>'<'+tag+'>'+v.split('\n').filter(Boolean).map(s=>'<li>'+esc(s)+'</li>').join('')+'</'+tag+'>'
 const p=t=>t?'<p>'+lines(t)+'</p>':''
 export function homeHTML(site,preview=false) {
   const html=preview?assets.home.replace('<script src="/search.js" defer></script>',''):assets.home
@@ -39,6 +42,9 @@ export function articleHTML(site,doc,preview=false,slug='') {
         section=true; break
       }
       case 'paragraph':out+=p(b.text);break
+      case 'strong':out+='<p><strong>'+lines(b.text)+'</strong></p>';break
+      case 'ordered':out+=items(b.items,'ol');break
+      case 'link':out+='<p><a rel="noreferrer" href="'+esc(b.href)+'">'+esc(b.label)+'</a></p>';break
       case 'subheading':out+='<h3>'+esc(b.text)+'</h3>';break
       case 'ability':
         if(!group) out+='<div class="ability-list">'
@@ -71,7 +77,7 @@ export function articleHTML(site,doc,preview=false,slug='') {
   return '<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8">'+
     '<meta name="viewport" content="width=device-width, initial-scale=1">'+
     '<meta name="description" content="'+esc(doc.summary)+'"><title>'+title+'｜'+name+'</title>'+
-    (preview?'':metadata(site.name,doc.title,doc.summary,slug,doc.blocks.find(b=>b.type==='image')))+
+    (preview?'':metadata(site.name,doc.title,doc.summary,slug,doc.blocks.find(b=>b.type==='image'&&b.id===doc.cover)||doc.blocks.find(b=>b.type==='image'),doc))+
     '<style>'+assets.articleStyle+
     'main,.tag-list li{overflow-wrap:anywhere}.tag-list a{color:inherit;text-decoration:none}.tag-list a:hover{text-decoration:underline}'+
     'figure{margin:22px 0}figure img{display:block;max-width:100%;height:auto;margin:auto;border-radius:12px}figcaption{text-align:center;color:var(--muted);font-size:.88rem;margin-top:6px}</style></head>'+
