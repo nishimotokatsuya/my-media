@@ -33,6 +33,19 @@ async function test(){
     const empty=await read(newTag)
     assert.equal(empty.status,200)
     assert.deepEqual(await empty.json(),[])
+    // Same keyword score and update time: the stable URL is the tie breaker.
+    for(const id of [3,1,2]){
+      const slug='post-'+String(id).padStart(20,'0')
+      const row={...a,url:'/'+slug+'.html',title:'試験 '+id}
+      await db.prepare('INSERT INTO entries VALUES (?,1,?,?,?,0,?)')
+        .bind(slug,'{}','{}',JSON.stringify(row),id===2?2:1).run()
+    }
+    const results=await read()
+    assert.deepEqual((await results.json()).map(a=>a[1]),['試験 2','試験 1','試験 3'])
+    await db.prepare("UPDATE entries SET updated=3 WHERE slug='post-00000000000000000003'").run()
+    const reordered=await read(results.headers.get('ETag'))
+    assert.equal(reordered.status,200)
+    assert.deepEqual((await reordered.json()).map(a=>a[1]),['試験 3','試験 2','試験 1'])
     console.log('Compact index, repeat, draft-only, update and withdrawal tests passed.')
   }finally{await mf.dispose()}
 }

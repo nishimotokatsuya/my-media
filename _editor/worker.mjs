@@ -287,9 +287,15 @@ async function recordOpen(db,slug,source){
 // page needs neither areas nor separate labels for the two manual word lists.
 // Validate the exact public representation, including order and dictionary
 // changes. Never reuse it based on a timestamp or row count alone.
-async function searchIndex(results,req){
-  const rows=results.map(row=>{
-    const a=enrich(JSON.parse(row.listing),terms,row.topic)
+async function searchIndex(db,req){
+  // A temporary SQL sort re-reads the entire public index. Fetch only public
+  // values in one snapshot and sort their references. Slugs are ASCII.
+  const topic=terms.size?",json_extract(published,'$.topic')":""
+  const records=await db.prepare('SELECT slug,updated,listing'+topic+
+    ' FROM entries WHERE listing IS NOT NULL AND published IS NOT NULL').raw()
+  records.sort((a,b)=>b[1]-a[1]||(a[0]<b[0]?-1:a[0]>b[0]?1:0))
+  const rows=records.map(([,,listing,topic])=>{
+    const a=enrich(JSON.parse(listing),terms,topic)
     const item=[a.url,a.title,a.headline,a.summary,a.body,[...a.keywords,...a.related]]
     if(a.aliases)item.push(a.aliases.A,a.aliases.B)
     return item
@@ -320,10 +326,10 @@ async function articles(db,req){
       return output((await cards(false)).results,'recent')
     }
   }
+  if(params.get('view')==='search')return searchIndex(db,req)
   const expand=terms.size>0
   const columns=expand?"listing,json_extract(published,'$.topic') AS topic":"listing"
   const {results}=await db.prepare('SELECT '+columns+' FROM entries WHERE listing IS NOT NULL AND published IS NOT NULL ORDER BY updated DESC,slug ASC').all()
-  if(params.get('view')==='search')return searchIndex(results,req)
   if(expand){
     for(const row of results){
       if(!terms.has(row.topic))continue
