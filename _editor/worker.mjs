@@ -173,7 +173,44 @@ async function admin(req,env,path){
   }
   throw new Problem('ページが見つかりません。',404)
 }
-async function dispatch(req,env){
+// One browser navigation, one source. The default site policy is no-referrer.
+// Only a keyword-result link opts into sending the bare, same-site origin.
+function openSource(req){
+  const h=req.headers
+  if(req.method!=='GET'||h.get('Sec-Fetch-Mode')!=='navigate'||h.get('Sec-Fetch-Dest')!=='document'||
+    h.has('Sec-Purpose')||h.has('Purpose')||h.has('X-Moz'))return null
+  const site=h.get('Sec-Fetch-Site')
+  if(site==='same-origin')return h.get('Referer')===new URL(req.url).origin+'/'?'search':null
+  return ['none','cross-site','same-site'].includes(site)?'web':null
+}
+async function recordOpen(db,slug,source){
+  await db.prepare(`INSERT INTO article_opens (slug,web_opens,search_opens)
+    SELECT slug,?,? FROM entries WHERE slug=? AND published IS NOT NULL AND listing IS NOT NULL
+    ON CONFLICT(slug) DO UPDATE SET
+      web_opens=web_opens+excluded.web_opens, search_opens=search_opens+excluded.search_opens`)
+    .bind(Number(source==='web'),Number(source==='search'),slug).run()
+}
+async function articles(db,popular){
+  const output=(rows,order)=>response('['+rows.map(r=>r.listing).join(',')+']',jsonType,200,{'X-Scope-Order':order})
+  if(popular){
+    try{
+      // Domain cards need no body text. Keep the reader's chosen domain in the browser.
+      const {results}=await db.prepare(`SELECT json_object(
+          'url',json_extract(e.listing,'$.url'), 'headline',json_extract(e.listing,'$.headline'),
+          'summary',json_extract(e.listing,'$.summary'), 'areas',json_extract(e.listing,'$.areas')
+        ) AS listing FROM entries e LEFT JOIN article_opens a ON e.slug=a.slug
+        WHERE e.listing IS NOT NULL AND e.published IS NOT NULL
+        ORDER BY COALESCE(a.web_opens+a.search_opens,0) DESC,e.updated DESC,e.slug ASC`).all()
+      return output(results,'popular')
+    }catch{
+      // Keep lists available across a staged migration or rollback.
+      console.warn('Article ranking unavailable. Showing recent articles.')
+    }
+  }
+  const {results}=await db.prepare('SELECT listing FROM entries WHERE listing IS NOT NULL AND published IS NOT NULL ORDER BY updated DESC,slug ASC').all()
+  return output(results,'recent')
+}
+async function dispatch(req,env,ctx){
   const path=new URL(req.url).pathname,db=env.DB
   check(['GET','HEAD','POST'].includes(req.method),'許可されていない操作です。',405)
   if(path==='/admin'||path.startsWith('/admin/'))return admin(req,env,path)
@@ -181,22 +218,24 @@ async function dispatch(req,env){
   if(path==='/'||path==='/index.html')return response(homeHTML(await siteData(db)))
   if(path==='/style.css')return response(assets.legacyCss,'text/css; charset=utf-8')
   if(path==='/search.js')return response(assets.search,'text/javascript; charset=utf-8')
-  if(path==='/articles.json'){
-    const {results}=await db.prepare('SELECT listing FROM entries WHERE listing IS NOT NULL AND published IS NOT NULL ORDER BY updated DESC').all()
-    return response('['+results.map(r=>r.listing).join(',')+']',jsonType)
-  }
+  if(path==='/articles.json')return articles(db,new URL(req.url).searchParams.get('order')==='popular')
   if(path.startsWith('/media/'))return media(db,path.slice(7),false)
   const slug=path.slice(1,-5)
   if(path.endsWith('.html')&&slugOK.test(slug)){
     const row=await db.prepare('SELECT published FROM entries WHERE slug=?').bind(slug).first()
-    if(row?.published)return response(articleHTML(await siteData(db),JSON.parse(row.published)))
+    if(row?.published){
+      const page=response(articleHTML(await siteData(db),JSON.parse(row.published)))
+      const source=openSource(req)
+      if(source)ctx.waitUntil(recordOpen(db,slug,source).catch(()=>console.warn('Article count unavailable.')))
+      return page
+    }
   }
   return response('<!doctype html><html lang="ja"><meta charset="UTF-8"><title>ページが見つかりません</title><p>ページが見つかりません。</p><a href="/">トップページへ戻る</a></html>',htmlType,404)
 }
 export default {
-  async fetch(req,env){
+  async fetch(req,env,ctx){
     try{
-      const r=await dispatch(req,env)
+      const r=await dispatch(req,env,ctx)
       return req.method==='HEAD'?new Response(null,r):r
     }catch(e){
       const known=e instanceof Problem

@@ -25,18 +25,24 @@ async function show(){
   const status=text('p','empty-message','記事を読み込んでいます…')
   results.append(status)
   try{
-    const response=await fetch('/articles.json',{cache:'no-store'})
+    const response=await fetch(area?'/articles.json?order=popular':'/articles.json',{cache:'no-store'})
     if(!response.ok)throw Error()
     const rows=await response.json()
     if(run!==sequence)return
     const q=normalize(query)
-    const matches=rows.map(a=>({a,score:area?Number(a.areas.includes(area)):rank(a,q)}))
-      .filter(r=>r.score).sort((a,b)=>b.score-a.score)
+    const matches=area?rows.filter(a=>a.areas.includes(area)):
+      rows.map(a=>({a,score:rank(a,q)})).filter(r=>r.score).sort((a,b)=>b.score-a.score).map(r=>r.a)
     if(!matches.length)status.textContent=area?'この領域の記事はまだありません。':'該当する記事はまだありません。別の言葉でも検索してみてください。'
+    else if(area&&response.headers.get('X-Scope-Order')==='popular'){
+      status.className='result-summary'
+      status.textContent='よく読まれている順'
+    }
     else status.remove()
-    for(const {a} of matches){
+    for(const a of matches){
       const card=text('article','result-item','')
       const link=text('a','result-title',a.headline); link.href=a.url
+      // Only search results send the bare site origin. Never send a query or path.
+      link.referrerPolicy=area?'no-referrer':'origin'
       card.append(link,text('p','result-summary',a.summary));results.append(card)
     }
   }catch{if(run===sequence)status.textContent='記事を読み込めませんでした。時間をおいて再度お試しください。'}

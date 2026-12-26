@@ -38,7 +38,8 @@ function insert(slug,doc,idx){
     ["'"+slug+"'",1,quote(doc),quote(doc),idx?quote(idx):'NULL',0,'unixepoch()*1000'].join(',')+');\n'
 }
 mkdirSync('.build',{recursive:true})
-writeFileSync('.build/init.sql',read('schema.sql')+'\n'+insert('home',defaults)+insert('button-support',seed,listing('button-support',seed)))
+writeFileSync('.build/init.sql',read('schema.sql')+'\n'+read('migrations/0001_article_opens.sql')+'\n'+
+  insert('home',defaults)+insert('button-support',seed,listing('button-support',seed)))
 const bundle={
   home:home.replace(/<script>[\s\S]*?<\/script>/,'<script src="/search.js" defer></script>'),
   legacyCss:read('../style.css'),articleStyle:getStyle(article), search:read('search.js'), editor:read('editor.js'),
