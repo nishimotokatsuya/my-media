@@ -1,0 +1,7 @@
+exclude:
+  - button-support.html
+  - _editor
+  - node_modules
+  - vendor
+  - Gemfile
+  - Gemfile.lock
