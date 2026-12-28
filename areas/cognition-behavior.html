@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="認知・行動のタグが付いた記事の一覧です。">
+  <meta name="theme-color" content="#ffffff">
+  <title>認知・行動の記事｜療育スコープ</title><link rel="canonical" href="https://ryouikuscope.com/areas/cognition-behavior.html"><meta property="og:type" content="website"><meta property="og:url" content="https://ryouikuscope.com/areas/cognition-behavior.html"><meta property="og:site_name" content="療育スコープ"><meta property="og:title" content="認知・行動の記事"><meta property="og:description" content="認知・行動のタグが付いた記事の一覧です。"><meta property="og:locale" content="ja_JP">
+  <style>
+    :root {
+      --ink: #29343a;
+      --muted: #68757b;
+      --line: #e6ebea;
+      --blue: #e8f4fa;
+      --blue-strong: #cfe7f2;
+      --green: #edf5e8;
+      --green-strong: #dcebd2;
+      --paper: #ffffff;
+      --soft: #f7f9f7;
+      --accent: #527485;
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--paper);
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans JP",
+        "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+      line-height: 1.85;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    .site-header {
+      border-bottom: 1px solid var(--line);
+      background: rgba(255,255,255,.96);
+    }
+
+    .header-inner {
+      width: min(100% - 40px, 960px);
+      min-height: 76px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+    }
+
+    .site-name {
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: .06em;
+    }
+
+    main {
+      width: min(100% - 40px, 760px);
+      margin: 0 auto;
+      padding: 54px 0 76px;
+    }
+
+    .search-section {
+      padding: 30px;
+      background: var(--blue);
+      border: 1px solid #deedf4;
+      border-radius: 20px;
+    }
+
+    .section-title {
+      margin: 0 0 16px;
+      font-size: 1.2rem;
+      font-weight: 700;
+    }
+
+    .search-form {
+      display: flex;
+      gap: 10px;
+    }
+
+    .search-input {
+      flex: 1;
+      min-width: 0;
+      min-height: 54px;
+      padding: 12px 16px;
+      border: 1px solid #d7e3e8;
+      border-radius: 11px;
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+      font-size: 1rem;
+    }
+
+    .search-input::placeholder { color: var(--muted); opacity: 1; }
+
+    .search-input:focus-visible,
+    .search-button:focus-visible,
+    .result-title:focus-visible,
+    .domain-link:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    .search-button {
+      min-width: 92px;
+      padding: 10px 18px;
+      border: 0;
+      border-radius: 11px;
+      background: #52788a;
+      color: #fff;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .search-note {
+      margin: 10px 0 0;
+      color: #5c707a;
+      font-size: .88rem;
+    }
+
+    .domains-section { margin-top: 48px; }
+
+    .domains-section .section-title { margin-bottom: 18px; }
+
+    .domain-list {
+      display: grid;
+      gap: 12px;
+    }
+
+    .domain-link {
+      min-height: 70px;
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #fff;
+      transition: background-color .15s ease, border-color .15s ease;
+    }
+
+    .domain-link:nth-child(odd) { background: #fbfdfb; }
+    .domain-link:nth-child(even) { background: #fbfdfe; }
+    .domain-link:hover {
+      border-color: #cbdedb;
+      background: var(--soft);
+    }
+
+    .domain-number {
+      width: 36px;
+      height: 36px;
+      flex: 0 0 36px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: var(--green);
+      color: #536d4c;
+      font-size: .88rem;
+      font-weight: 700;
+    }
+
+    .domain-link:nth-child(even) .domain-number {
+      background: var(--blue);
+      color: #4f7181;
+    }
+
+    .domain-name {
+      font-weight: 650;
+      font-size: 1.02rem;
+    }
+
+    .chevron {
+      margin-left: auto;
+      color: #829096;
+      font-size: 1.35rem;
+      line-height: 1;
+    }
+
+    .search-results {
+      overflow-wrap: anywhere;
+      margin-top: 28px;
+    }
+
+    .search-results .search-button { margin-top: 18px; }
+
+    .results-heading {
+      margin: 0 0 14px;
+      font-size: 1.05rem;
+    }
+
+    .result-item {
+      padding: 18px 2px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .result-title {
+      display: block;
+      width: fit-content;
+      max-width: 100%;
+      margin: 0 0 3px;
+      font-size: 1.25rem;
+      font-weight: 700;
+      line-height: 1.65;
+      text-decoration: underline;
+      text-decoration-color: var(--accent);
+      text-decoration-thickness: 0.1em;
+      text-underline-offset: 0.2em;
+      text-decoration-skip-ink: none;
+    }
+
+    .result-info {
+      position: relative;
+      min-width: 0;
+      color: #475e68;
+    }
+
+    .result-info .result-summary{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .result-headline { font-weight: 600; }
+
+    .result-summary {
+      margin: 0;
+      color: var(--muted);
+      font-size: .92rem;
+    }
+
+    .empty-message {
+      padding: 18px;
+      border-radius: 12px;
+      background: var(--soft);
+      color: #647177;
+    }
+
+    .site-footer {
+      padding: 24px 20px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      text-align: center;
+      font-size: .82rem;
+    }
+
+
+    @media (max-width: 560px) {
+      .header-inner {
+        width: min(100% - 32px, 960px);
+        min-height: 66px;
+      }
+
+      .site-name { font-size: 1.2rem; }
+
+      main {
+        width: min(100% - 32px, 760px);
+        padding: 30px 0 54px;
+      }
+
+      .search-section {
+        padding: 22px 18px;
+        border-radius: 16px;
+      }
+
+      .search-form { gap: 8px; }
+      .search-button { min-width: 76px; padding-inline: 12px; }
+      .domains-section { margin-top: 38px; }
+      .domain-link { min-height: 66px; padding: 14px 15px; }
+      .domain-name { font-size: .96rem; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        transition-duration: .01ms !important;
+      }
+    }
+  .contact-link{display:flex;align-items:center;justify-content:center;width:fit-content;max-width:100%;min-height:44px;margin:0 auto;padding:8px 16px;border-radius:8px;font-size:.8125rem;font-weight:400;line-height:1.6;color:#5b6b73;text-decoration:underline;text-underline-offset:3px}
+    .contact-link:hover{background:#eaf4f7}
+    .contact-link:focus-visible{outline:3px solid #35697e;outline-offset:3px}
+
+      .count-choice{margin-top:14px;display:flex;gap:7px;align-items:center;cursor:pointer;min-height:44px;font-size:.9rem}
+      .count-choice input{width:19px;height:19px;flex-shrink:0;accent-color:var(--accent)}
+      .count-help{color:#475e68;font-size:.82rem;margin:3px 0 0}
+      .suggest-key{max-width:100%;overflow-wrap:anywhere;margin-right:8px}.clear-search,.suggest-key{font:inherit;color:var(--ink);background:white;border:1px solid var(--accent);
+        border-radius:10px;padding:6px 14px;margin-top:10px;min-height:44px;cursor:pointer}
+      .suggest-key:focus-visible,.clear-search:focus-visible,.results-heading:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+      .search-results{scroll-margin-top:12px}
+      .result-announcement{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+    .age-filter{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:8px 0 20px}.age-filter select{font:inherit;font-size:16px;color:var(--ink);background:white;padding:9px 12px;border:1px solid #7b939e;border-radius:10px}.age-filter select:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+    .result-info{margin:3px 0 0;line-height:1.75;font-size:.9rem;color:#475e68}
+    .result-info .result-age{display:block;font-size:.84rem}
+    .result-info .result-summary,.result-info .result-headline{display:block;min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:inherit;color:inherit}
+    .result-item,.search-results,main,.result-info{min-width:0}
+    .result-item .result-heading{margin:0;font-size:1rem}
+    .result-title{min-height:44px;display:flex;align-items:center;line-height:1.65;margin-bottom:0}
+    .result-title[aria-busy=true],.domain-link[aria-busy=true]{cursor:progress;color:var(--accent)}
+    .search-results .result-item{padding-block:14px}
+    .site-name,.domain-name,.section-title,.search-note,.search-button,.age-filter{overflow-wrap:anywhere}
+    .domain-name{min-width:0}.age-filter select{max-width:100%;min-height:46px}
+    .site-name:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+    .search-input{border-color:#829ba7}.search-button{background:#406a7e;min-height:48px}
+    .search-button:hover{background:#31586b}.search-note,.empty-message,.result-summary,.site-footer{color:#526771}
+    .domain-link{border-color:#d8e5e5}.domain-link:hover{border-color:#9eb7b6;background:#f3f8f6}
+    .domain-number{color:#486243}.domain-link:nth-child(even) .domain-number{color:#41647a}
+    .chevron{color:#587784}.search-form{flex-wrap:wrap}.search-form .search-input{flex-basis:10rem}
+    .search-form .search-button{flex:1 0 auto;max-width:9em}
+    .search-form .search-input{flex-grow:12}
+    @media(max-width:560px){.search-form .search-button{flex:0 0 auto}.search-form .search-input{flex-basis:8rem}}
+    @media(max-width:355px){.search-section{padding-inline:13px}.domain-link{padding-inline:12px;gap:10px}}
+    @media(max-width:430px){.result-title{font-size:1.125rem}.result-item .result-info{font-size:.875rem}}
+    @media(forced-colors:active){.domain-link,.search-button,.result-title{border:1px solid ButtonText}}
+    </style>
+<style>
+      .area-trail,.area-order,.area-heading{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+      .order-info{color:#475e68;font-size:.9rem}.order-info summary{cursor:pointer;min-height:44px;padding:8px 0;width:fit-content}
+      .order-info p{margin:0 0 12px;background:var(--soft);padding:14px;border-radius:12px}
+      .area-trail{color:#475e68;font-size:.9rem}.area-trail a{text-decoration:underline;text-underline-offset:.25em}
+      .area-heading{flex-wrap:nowrap;padding:18px 20px;border-radius:var(--radius);background:var(--soft)}
+      .area-heading .results-heading{margin:0;line-height:1.5;font-size:clamp(1.16rem,4vw,1.45rem)}
+      .area-heading .domain-number{background:var(--green-strong)}
+      .area-order{font-size:.92rem;color:#475e68;margin:16px 0 0}
+      .area-order span+span{padding-left:12px;border-left:1px solid #b6c9c7}
+      .area-heading+h2,.area-heading+div{margin-top:8px}.result-item h2{margin:0}
+      .domain-link[aria-current]{border-color:#80a59f;background:var(--green)}
+      .area-trail a:focus-visible,.site-name:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+      #search-results .age-filter{margin:14px 0 0}.area-order:has(~.age-filter) span:first-child{display:none}
+      .area-order:has(~.age-filter) span+span{border-left:0;padding-left:0}
+      @media(max-width:430px){.area-heading{padding:14px 12px;gap:10px}.area-heading .domain-number{width:30px;height:30px;flex-basis:30px}}
+    .area-trail a{display:inline-flex;align-items:center;min-height:44px}.area-trail{row-gap:0}.area-heading .domain-number{color:#39593a}.domain-link[aria-current=page]{background:#edf5e8;border-color:#8aa88c}a.site-name{color:inherit;text-decoration:none}</style></head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="site-name" href="/">療育スコープ</a>
+    </div>
+  </header>
+
+  <main>
+    <nav class="area-trail" aria-label="パンくずリスト"><a href="/">トップページに戻る</a><span aria-hidden="true">›</span>認知・行動</nav><section id="search-results" class="search-results" data-area="cognition-behavior" aria-labelledby="area-heading"><div class="area-heading"><span aria-hidden="true" class="domain-number">03</span><h1 id="area-heading" tabindex="-1" class="results-heading">認知・行動の記事</h1></div><p class="empty-message">この領域で公開中の記事はまだありません。</p><div id="area-cards"></div></section><section class="domains-section" aria-labelledby="domains-heading">
+      <h2 class="section-title" id="domains-heading">療育の5領域から探す</h2>
+      <nav class="domain-list" aria-label="療育の5領域">
+        <a class="domain-link" data-key="health-life" href="/areas/health-life.html">
+          <span class="domain-number">01</span>
+          <span class="domain-name">健康・生活</span>
+          <span class="chevron" aria-hidden="true">›</span>
+        </a>
+        <a class="domain-link" data-key="motor-sensory" href="/areas/motor-sensory.html">
+          <span class="domain-number">02</span>
+          <span class="domain-name">運動・感覚</span>
+          <span class="chevron" aria-hidden="true">›</span>
+        </a>
+        <a class="domain-link" data-key="cognition-behavior" aria-current="page" href="/areas/cognition-behavior.html">
+          <span class="domain-number">03</span>
+          <span class="domain-name">認知・行動</span>
+          <span class="chevron" aria-hidden="true">›</span>
+        </a>
+        <a class="domain-link" data-key="language-communication" href="/areas/language-communication.html">
+          <span class="domain-number">04</span>
+          <span class="domain-name">言語・コミュニケーション</span>
+          <span class="chevron" aria-hidden="true">›</span>
+        </a>
+        <a class="domain-link" data-key="relationships-social" href="/areas/relationships-social.html">
+          <span class="domain-number">05</span>
+          <span class="domain-name">人間関係・社会性</span>
+          <span class="chevron" aria-hidden="true">›</span>
+        </a>
+      </nav>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <small>© 療育スコープ</small>
+  <a class="contact-link" href="https://contact.ryouikuscope.com/">お問い合わせはこちら</a></footer>
+
+  
+</body>
+</html>

@@ -218,28 +218,6 @@
       font-size: .82rem;
     }
 
-    .admin-login {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      width: fit-content;
-      max-width: 100%;
-      min-height: 44px;
-      margin: 4px auto 0;
-      padding: 0 12px;
-      color: #426779;
-      font-size: .875rem;
-      text-decoration: underline;
-      text-underline-offset: .22em;
-      border-radius: 8px;
-    }
-
-    .admin-login:hover { background: var(--soft); }
-    .admin-login:focus-visible {
-      outline: 3px solid var(--accent);
-      outline-offset: 2px;
-    }
 
     @media (max-width: 560px) {
       .header-inner {
@@ -305,27 +283,27 @@
     <section class="domains-section" aria-labelledby="domains-heading">
       <h2 class="section-title" id="domains-heading">療育の5領域から探す</h2>
       <nav class="domain-list" aria-label="療育の5領域">
-        <a class="domain-link" href="#health-life">
+        <a class="domain-link" data-key="health-life" href="/areas/health-life.html">
           <span class="domain-number">01</span>
           <span class="domain-name">健康・生活</span>
           <span class="chevron" aria-hidden="true">›</span>
         </a>
-        <a class="domain-link" href="#motor-sensory">
+        <a class="domain-link" data-key="motor-sensory" href="/areas/motor-sensory.html">
           <span class="domain-number">02</span>
           <span class="domain-name">運動・感覚</span>
           <span class="chevron" aria-hidden="true">›</span>
         </a>
-        <a class="domain-link" href="#cognition-behavior">
+        <a class="domain-link" data-key="cognition-behavior" href="/areas/cognition-behavior.html">
           <span class="domain-number">03</span>
           <span class="domain-name">認知・行動</span>
           <span class="chevron" aria-hidden="true">›</span>
         </a>
-        <a class="domain-link" href="#language-communication">
+        <a class="domain-link" data-key="language-communication" href="/areas/language-communication.html">
           <span class="domain-number">04</span>
           <span class="domain-name">言語・コミュニケーション</span>
           <span class="chevron" aria-hidden="true">›</span>
         </a>
-        <a class="domain-link" href="#relationships-social">
+        <a class="domain-link" data-key="relationships-social" href="/areas/relationships-social.html">
           <span class="domain-number">05</span>
           <span class="domain-name">人間関係・社会性</span>
           <span class="chevron" aria-hidden="true">›</span>
@@ -336,13 +314,6 @@
 
   <footer class="site-footer">
     <small>© 療育スコープ</small>
-    <a class="admin-login" href="https://admin.ryouikuscope.com/admin/" rel="nofollow noreferrer" referrerpolicy="no-referrer">
-      <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" focusable="false">
-        <rect x="3.5" y="8.5" width="13" height="9.5" rx="2"/>
-        <path d="M6.2 8V5.9a3.8 3.8 0 0 1 7.6 0V8M10 12.2v2.4"/>
-      </svg>
-      管理者ログイン
-    </a>
     <a class="contact-link" href="https://contact.ryouikuscope.com/">お問い合わせはこちら</a>
   </footer>
 
@@ -356,6 +327,15 @@
       keywords: 関連キーワード
       url: 記事ページのURL
     */
+    // Previously saved links used an area fragment.
+    function followAreaBookmark() {
+      const key = location.hash.slice(1);
+      const target = Array.from(document.querySelectorAll('.domain-link')).find(link => link.dataset.key === key);
+      if (target) location.replace(target.href);
+    }
+    window.addEventListener('hashchange', followAreaBookmark);
+    followAreaBookmark();
+
     const articles = [];
 
     const form = document.getElementById("search-form");
