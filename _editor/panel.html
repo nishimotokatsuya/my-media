@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>記事の管理｜療育スコープ</title>
+  <link rel="stylesheet" href="/admin/editor.css">
+  <script defer src="/admin/access.js"></script>
+  <script defer src="/admin/editor.js"></script>
+</head>
+<body>
+<header class="top"><div class="row wrap">
+  <div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="#396879"/><g fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M15.8 23c-3.1-2.1-6.4-2.6-9.1-2.6V9.1c3.7 0 6.8.8 9.1 2.6v11.3zm.4 0c3.1-2.1 6.4-2.6 9.1-2.6V9.1c-3.7 0-6.8.8-9.1 2.6v11.3z"/></g></svg><span id="brand">療育スコープ</span></div>
+  <div class="row tools"><a href="/" target="_blank" rel="noopener">サイトを見る ↗</a><button class="quiet" id="logout">ログアウト</button></div>
+</div></header>
+<div id="notice" role="status" hidden></div>
+<main class="wrap">
+  <section id="dashboard">
+    <div class="row split titlebar">
+      <h1>記事一覧</h1>
+      <div class="row create-actions"><button id="from-candidates" hidden>候補から作成</button><button class="primary" id="new">＋ 新しい記事</button></div>
+    </div>
+    <div class="row split dash-info">
+      <p id="overview" aria-live="polite">読み込んでいます…</p>
+      <button id="settings" class="quiet">サイトの文言を編集</button>
+    </div>
+    <div class="filter">
+      <input type="search" id="filter" maxlength="300" aria-label="タイトル、管理番号、記事IDで検索" placeholder="タイトル・管理番号・記事ID">
+      <select id="filter-state" aria-label="公開状態">
+        <option value="">すべての状態</option>
+        <option value="draft">下書きのみ</option>
+        <option value="live">公開中すべて</option>
+        <option value="changed">公開中・下書きあり</option>
+        <option value="original">既存ページ</option>
+      </select>
+      <select id="filter-area" aria-label="編集中の領域"><option value="">すべての領域</option></select>
+      <select id="filter-topic" aria-label="編集中のテーマ" hidden>
+        <option value="">すべてのテーマ</option>
+        <option value="none">テーマ未設定</option>
+      </select>
+      <select id="sort" aria-label="並び順">
+        <option value="updated">更新が新しい順</option>
+        <option value="popular">閲覧数が多い順</option>
+      </select>
+    </div>
+    <div class="row split result-info"><span id="total" role="status"></span><button id="clear" hidden class="quiet">絞り込みを解除</button></div>
+    <div class="card list" id="list"></div>
+    <nav class="row pages" aria-label="記事一覧のページ" id="pages" hidden>
+      <button id="prev">前へ</button><span id="page"></span><button id="next">次へ</button>
+    </nav>
+    <p class="muted" id="count-note"></p>
+    <p class="muted">領域とテーマは下書きの内容で絞り込みます。既存ページは記事数に含めず、一覧から確認・編集できます。</p>
+    <p class="muted">下書きは管理画面だけに表示されます。公開中の記事を開いても、更新を公開するまで読者には元の記事が表示されます。</p>
+    <p class="muted">30分間操作しないと画面がロックされます。作業を中断するときは、下書きを保存してからログアウトしてください。</p>
+  </section>
+  <section id="edit" hidden>
+    <div class="row split titlebar">
+      <div><button id="back" class="quiet">← 記事一覧</button><h1 id="edit-title">記事の編集</h1></div>
+      <div class="row actions">
+        <button id="preview">プレビュー</button>
+        <button id="save">下書き保存</button>
+        <button id="publish" class="primary">公開する</button>
+      </div>
+    </div>
+    <div class="columns">
+      <div>
+        <section id="home-fields" class="card" hidden></section>
+        <section id="content" class="card">
+          <section id="lead" aria-labelledby="lead-title">
+            <div class="row split"><h2 id="lead-title">記事の先頭画像</h2><span class="muted">任意・1枚</span></div>
+            <button id="first-image" type="button" aria-describedby="lead-help">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="18" rx="3"/><circle cx="8" cy="9" r="2"/><path d="m3 18 5-4 3 2 5-6 6 7"/></svg>
+              <span>先頭画像を選ぶ</span>
+            </button>
+            <div id="lead-card"></div>
+            <p id="lead-help" class="muted">タイトルの上に表示します。JPEG・PNG・WebP（20 MB以内）をここにドロップしても追加できます。</p>
+          </section>
+          <label>記事タイトル<input id="title" maxlength="150" placeholder="困りごとをひとことで"></label>
+          <h2 class="body-head">本文</h2>
+          <div id="blocks"></div>
+          <div id="add" class="row"></div>
+          <p id="image-budget" class="muted" role="status" hidden></p>
+          <p class="muted">先頭画像を含めて1記事に8枚まで。保存用に縮小し、元の位置情報は引き継ぎません。公開してよい画像だけを選んでください。</p>
+        </section>
+      </div>
+      <aside>
+        <section class="card state">
+          <div class="row split"><h2>公開状態</h2><span id="state" class="chip"></span></div>
+          <p class="muted" id="detail"></p>
+          <p class="muted" id="dates" hidden></p>
+          <p class="muted" id="entry-id"></p>
+          <a id="live" target="_blank" rel="noopener" hidden>公開中のページ ↗</a>
+          <button id="reset" class="quiet" hidden>公開版を編集欄に戻す</button>
+          <button id="unpublish" class="quiet danger" hidden>記事を非公開にする</button>
+        </section>
+        <div id="meta">
+          <section class="card">
+            <h2>検索結果の表示</h2>
+            <button id="suggest" class="quiet">タイトルと本文から空欄を埋める</button>
+            <label>見出し（記事の概要）<textarea id="headline" maxlength="200" rows="2" placeholder="どんなことがわかる記事ですか？"></textarea></label>
+            <label>短い説明文<textarea id="summary" maxlength="400" rows="4" placeholder="見出しの下に表示されます"></textarea></label>
+          </section>
+          <section class="card">
+            <h2>関連する5領域</h2>
+            <div id="areas"></div>
+            <label id="topic-label" hidden>検索辞書のテーマ（任意）
+              <select id="topic"><option value="">連携しない</option></select>
+            </label>
+            <p class="muted" id="topic-hint" hidden></p>
+            <label>対象年齢の目安（候補記事は公開時必須）<select id="age"><option value="">指定しない</option></select></label>
+            <label>カテゴリー（任意）<input id="category" maxlength="60" placeholder="記事を整理するための分類名"></label>
+            <label id="cover-label" hidden>共有リンク用の画像<select id="cover"></select></label>
+            <label>関連キーワード<input id="keywords" placeholder="例　着替え、両手の協調"></label>
+            <label>検索用の関連語<input id="related" placeholder="例　服の着脱、ぼたん"></label>
+            <p class="muted">「、」で区切ります。検索用の関連語は記事本文に表示されませんが、公開後は検索データに含まれます。個人情報は入力しないでください。</p>
+          </section>
+        </div>
+      </aside>
+    </div>
+  </section>
+</main>
+<dialog id="candidates" aria-labelledby="candidate-title">
+  <div class="row split"><h2 id="candidate-title">記事候補を選ぶ</h2><button class="quiet" id="cancel-candidate">閉じる</button></div>
+  <p class="muted">選んだ候補の題名、対象年齢、領域、検索語を編集欄に入れます。本文と辞書テーマは内容に合わせて設定してください。</p>
+  <label>候補を検索<input type="search" id="candidate-query" placeholder="管理番号・困りごと・キーワード" maxlength="120"></label>
+  <p role="status" id="candidate-count"></p>
+  <div id="candidate-list"></div>
+  <button id="candidate-more" hidden>続きを表示</button>
+</dialog>
+<dialog id="view" aria-label="プレビュー">
+  <div class="row split"><h2>プレビュー</h2><div class="row"><button id="narrow">スマホ幅</button><button id="close">閉じる</button></div></div>
+  <iframe title="記事プレビュー" sandbox="allow-same-origin"></iframe>
+</dialog>
+<dialog id="choose" aria-label="本文に追加"><div class="row split"><h2>本文に追加</h2><button id="cancel" class="quiet">閉じる</button></div><div id="types"></div></dialog>
+<input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden>
+<dialog id="lock" aria-labelledby="lock-title">
+  <h2 id="lock-title">管理画面をロックしました</h2>
+  <p class="muted">この画面を閉じずに再ログインすると、書きかけの内容から作業を続けられます。再ログイン後に保存してください。</p>
+  <form id="unlock" method="post" action="/admin/login">
+    <input autocomplete="username" value="管理者" type="text" hidden>
+    <label>管理用パスワード<input type="password" autocomplete="current-password" id="password" required></label>
+    <p id="error" role="alert"></p>
+    <button class="primary">再ログイン</button>
+  </form>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,15 @@
+.build/
+.wrangler/
+.dev.vars*
+.env*
+wrangler.prod.jsonc
+node_modules/
+*.sqlite*
+*.log
+
+# Private editorial materials and offline build inputs
+/private/
+*.csv
+*.xlsx
+*.backup.sql
+*.restore.sql
