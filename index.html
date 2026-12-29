@@ -7,6 +7,7 @@
   <meta name="theme-color" content="#ffffff">
   <title>療育スコープ</title>
   <link rel="canonical" href="https://ryouikuscope.com/"><meta property="og:type" content="website"><meta property="og:url" content="https://ryouikuscope.com/"><meta property="og:site_name" content="療育スコープ"><meta property="og:locale" content="ja_JP"><meta property="og:title" content="療育スコープ"><meta property="og:description" content="療育に関する情報を、知りたいことや療育の5領域から探せるサイトです。"><script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "療育スコープ", "url": "https://ryouikuscope.com/", "inLanguage": "ja", "description": "療育に関する情報を、知りたいことや療育の5領域から探せるサイトです。"}</script>
+  <link rel="alternate" type="application/rss+xml" title="療育スコープの更新情報" href="https://articles.ryouikuscope.com/feed.xml">
   <style>
     :root {
       --ink: #29343a;
@@ -285,16 +286,24 @@
     
 .site-header .site-name{display:inline-flex;align-items:center;gap:10px}.site-name .scope-mark{width:34px;height:34px;flex:none}@media(max-width:560px){.site-header .site-name{gap:8px}.site-name .scope-mark{width:30px;height:30px}}.result-title,.result-heading,.results-heading,.suggest-key{overflow-wrap:anywhere}.result-title:focus-visible{outline:3px solid var(--accent);outline-offset:3px}.result-title{color:#275e75;text-underline-offset:3px}.result-title:hover{text-decoration:underline}
   @media (max-width:600px){.search-input{font-size:max(16px,1rem)}.result-item a.result-title{padding-block:4px}}
+    .scope-anchor,.area-trail a{display:inline-flex;align-items:center;min-height:44px;padding:6px 8px;color:#31586b;overflow-wrap:anywhere}
+    .scope-anchor:focus-visible,#domains-heading:focus-visible{outline:3px solid #31586b;outline-offset:3px}
+    .domain-link,.area-trail,.age-filter,.result-title{overflow-wrap:anywhere}
+    .area-trail{flex-wrap:wrap}
+    .scope-skip{position:absolute;left:-9999px}.scope-skip:focus{top:1rem;left:1rem;background:white;z-index:9;padding:.8rem}
+    .age-filter select{font-size:max(16px,1rem)}
+    @media(max-width:380px){.site-name,.domain-link,.age-filter,.search-form,.result-item,.search-input{min-width:0}.domain-link{padding-inline:8px;gap:8px}}
   </style>
 </head>
 <body>
+  <a class="scope-skip" href="#main">本文へ移動</a>
   <header class="site-header">
     <div class="header-inner">
       <p class="site-name"><svg xmlns="http://www.w3.org/2000/svg" class="scope-mark" width="32" height="32" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><rect width="32" height="32" rx="10" fill="#396879"/><g fill="#fff" transform="translate(15.78 16.97) rotate(-31) scale(1.24)"><rect x="-11.43" y="-1.58" width="1.66" height="3.16" rx=".69"/><path d="M-8.95-.91Q-8.95-1.39-8.47-1.42L-3.17-1.78C-3.79-1.04-3.79 1.04-3.17 1.78L-8.47 1.42Q-8.95 1.39-8.95.91Z"/><path d="M-1.68-2.09C.89-2.36 3.95-2.81 6.24-3.27C4.96-1.88 4.96 1.88 6.24 3.27C3.95 2.81.89 2.36-1.68 2.09C-3.18 1.93-3.18-1.93-1.68-2.09Z"/><ellipse cx="8.72" cy="0" rx="2.08" ry="3.91" stroke="#fff" stroke-width="1.08" fill="none"/></g></svg>療育スコープ</p>
     </div>
   </header>
 
-  <main>
+  <main id="main" tabindex="-1">
     <section class="search-section" aria-labelledby="search-heading">
       <h1 class="section-title" id="search-heading">記事を検索する</h1>
       <form class="search-form" id="search-form" role="search">
@@ -349,6 +358,6 @@
     <a class="contact-link" href="https://contact.ryouikuscope.com/">お問い合わせはこちら</a>
   </footer>
 
-  <script defer src="/articles-460cb5833c.js"></script>
+  <script defer src="/articles-90d0159016.js"></script>
 </body>
 </html>
