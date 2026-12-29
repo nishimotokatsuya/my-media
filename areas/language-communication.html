@@ -318,7 +318,19 @@
     .scope-skip{position:absolute;left:-9999px}.scope-skip:focus{top:1rem;left:1rem;background:white;z-index:9;padding:.8rem}
     .age-filter select{font-size:max(16px,1rem)}
     @media(max-width:380px){.site-name,.domain-link,.age-filter,.search-form,.result-item,.search-input{min-width:0}.domain-link{padding-inline:8px;gap:8px}}
-  </style>
+  
+    :focus-visible{outline:3px solid #31586b;outline-offset:3px}
+    .scope-anchor,.contact-link,.clear-search,.suggest-key,.search-button,.area-trail a,.site-name{min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+    .result-info,.result-item,.result-heading,.domain-link,.search-section,.domain-name,.area-heading,.results-heading,.empty-message{min-width:0;overflow-wrap:anywhere}
+    .age-filter,.area-heading{flex-wrap:wrap}
+    .age-filter select{min-width:0;max-width:100%}
+    .search-input{max-width:100%;min-width:0}
+    .search-form .search-button{max-width:min(9em,100%);flex-shrink:1}
+    #load-fallback:not([hidden]){margin:8px 0}
+    @media(max-height:480px){main{padding-block:14px}.site-header .header-inner{padding-block:10px}}
+    @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+    @media(forced-colors:active){:focus-visible{outline:3px solid Highlight}}
+</style>
 <style>
       .area-trail,.area-order,.area-heading{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
       .order-info{color:#475e68;font-size:.9rem}.order-info summary{cursor:pointer;min-height:44px;padding:8px 0;width:fit-content}
@@ -336,7 +348,29 @@
       .area-order:has(~.age-filter) span+span{border-left:0;padding-left:0}
       @media(max-width:430px){.area-heading{padding:14px 12px;gap:10px}.area-heading .domain-number{width:30px;height:30px;flex-basis:30px}}
     .area-trail a{display:inline-flex;align-items:center;min-height:44px}.area-trail{row-gap:0}.area-heading .domain-number{color:#39593a}.domain-link[aria-current=page]{background:#edf5e8;border-color:#8aa88c}a.site-name{color:inherit;text-decoration:none}  @media (max-width:600px){.search-input{font-size:max(16px,1rem)}.result-item a.result-title{padding-block:4px}}
-  </style><script defer src="/articles-fda3f09549.js"></script></head>
+  </style><script defer src="/articles-311e9f2104.js"></script><script>
+(function(){
+ const script=document.querySelector('script[defer][src^="/articles-"]')
+ if(!script)return
+ function inform(){
+   if(document.documentElement.dataset.scopeReady)return
+   const p=document.getElementById("load-note")
+   if(p)p.textContent=document.getElementById("area-cards")?"読み込めない場合は簡易版で記事を開けます。":"検索を読み込めない場合は下の5領域から探せます。"
+ }
+ function retry(){
+   if(document.documentElement.dataset.scopeReady)return
+   inform()
+   const s=document.createElement('script')
+   s.src=script.src
+   document.head.append(s)
+ }
+ script.addEventListener('error',()=>setTimeout(retry,1200),{once:true})
+ setTimeout(inform,4500)
+ document.addEventListener('submit',function(e){
+   if(!document.documentElement.dataset.scopeReady&&e.target.id==='search-form'){e.preventDefault();inform()}
+ })
+})()
+</script><link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg"><script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"療育スコープ","item":"https://ryouikuscope.com/"},{"@type":"ListItem","position":2,"name":"言語・コミュニケーションの記事","item":"https://ryouikuscope.com/areas/language-communication.html"}]}</script></head>
 <body>
   <a class="scope-skip" href="#main">本文へ移動</a>
   <header class="site-header">
@@ -346,7 +380,7 @@
   </header>
 
   <main id="main" tabindex="-1">
-    <nav class="area-trail" aria-label="パンくずリスト"><a href="/">トップページに戻る</a><span aria-hidden="true">›</span>言語・コミュニケーション</nav><section id="search-results" class="search-results" data-area="language-communication" aria-labelledby="area-heading"><div class="area-heading"><span aria-hidden="true" class="domain-number">04</span><h1 id="area-heading" tabindex="-1" class="results-heading">言語・コミュニケーションの記事</h1></div><p class="empty-message">記事一覧を表示するには、ブラウザでJavaScriptを有効にしてください。</p><noscript><a class="scope-anchor" href="https://articles.ryouikuscope.com/areas/language-communication.html">記事一覧を開く</a></noscript><div id="area-cards"></div></section><section class="domains-section" aria-labelledby="domains-heading">
+    <nav class="area-trail" aria-label="パンくずリスト"><a href="/">トップページに戻る</a><span aria-hidden="true">›</span>言語・コミュニケーション</nav><section id="search-results" class="search-results" data-area="language-communication" aria-labelledby="area-heading"><div class="area-heading"><span aria-hidden="true" class="domain-number">04</span><h1 id="area-heading" tabindex="-1" class="results-heading">言語・コミュニケーションの記事</h1></div><p class="empty-message" role="status" id="load-note">一覧が表示されないときは簡易版をお使いください。</p><div id="load-fallback"><a class="scope-anchor" href="https://articles.ryouikuscope.com/areas/language-communication.html">簡易版で一覧を開く</a><a class="scope-anchor" href="/areas/language-communication.html">再読み込み</a></div><div id="area-cards"></div></section><section class="domains-section" aria-labelledby="domains-heading">
       <h2 class="section-title" id="domains-heading">療育の5領域から探す</h2>
       <nav class="domain-list" aria-label="療育の5領域">
         <a class="domain-link" data-key="health-life" href="/areas/health-life.html">
