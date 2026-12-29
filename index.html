@@ -253,12 +253,42 @@
     .contact-link{display:flex;align-items:center;justify-content:center;width:fit-content;max-width:100%;min-height:44px;margin:0 auto;padding:8px 16px;border-radius:8px;font-size:.8125rem;font-weight:400;line-height:1.6;color:#5b6b73;text-decoration:underline;text-underline-offset:3px}
     .contact-link:hover{background:#eaf4f7}
     .contact-link:focus-visible{outline:3px solid #35697e;outline-offset:3px}
-  </style>
+  .suggest-key{max-width:100%;overflow-wrap:anywhere;margin-right:8px}.clear-search,.suggest-key{font:inherit;color:var(--ink);background:white;border:1px solid var(--accent);
+        border-radius:10px;padding:6px 14px;margin-top:10px;min-height:44px;cursor:pointer}
+      .suggest-key:focus-visible,.clear-search:focus-visible,.results-heading:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+      .search-results{scroll-margin-top:12px}
+      .result-announcement{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+    .age-filter{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:8px 0 20px}.age-filter select{font:inherit;font-size:16px;color:var(--ink);background:white;padding:9px 12px;border:1px solid #7b939e;border-radius:10px}.age-filter select:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+    .result-info{margin:3px 0 0;line-height:1.75;font-size:.9rem;color:#475e68}
+    .result-info .result-age{display:block;font-size:.84rem}
+    .result-info .result-summary,.result-info .result-headline{display:block;min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:inherit;color:inherit}
+    .result-item,.search-results,main,.result-info{min-width:0}
+    .result-item .result-heading{margin:0;font-size:1rem}
+    .result-title{min-height:44px;display:flex;align-items:center;line-height:1.65;margin-bottom:0}
+    .result-title[aria-busy=true],.domain-link[aria-busy=true]{cursor:progress;color:var(--accent)}
+    .search-results .result-item{padding-block:14px}
+    .site-name,.domain-name,.section-title,.search-note,.search-button,.age-filter{overflow-wrap:anywhere}
+    .domain-name{min-width:0}.age-filter select{max-width:100%;min-height:46px}
+    .site-name:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+    .search-input{border-color:#829ba7}.search-button{background:#406a7e;min-height:48px}
+    .search-button:hover{background:#31586b}.search-note,.empty-message,.result-summary,.site-footer{color:#526771}
+    .domain-link{border-color:#d8e5e5}.domain-link:hover{border-color:#9eb7b6;background:#f3f8f6}
+    .domain-number{color:#486243}.domain-link:nth-child(even) .domain-number{color:#41647a}
+    .chevron{color:#587784}.search-form{flex-wrap:wrap}.search-form .search-input{flex-basis:10rem}
+    .search-form .search-button{flex:1 0 auto;max-width:9em}
+    .search-form .search-input{flex-grow:12}
+    @media(max-width:560px){.search-form .search-button{flex:0 0 auto}.search-form .search-input{flex-basis:8rem}}
+    @media(max-width:355px){.search-section{padding-inline:13px}.domain-link{padding-inline:12px;gap:10px}}
+    @media(max-width:430px){.result-title{font-size:1.125rem}.result-item .result-info{font-size:.875rem}}
+    @media(forced-colors:active){.domain-link,.search-button,.result-title{border:1px solid ButtonText}}
+    
+.site-header .site-name{display:inline-flex;align-items:center;gap:10px}.site-name .scope-mark{width:34px;height:34px;flex:none}@media(max-width:560px){.site-header .site-name{gap:8px}.site-name .scope-mark{width:30px;height:30px}}.result-title,.result-heading,.results-heading,.suggest-key{overflow-wrap:anywhere}.result-title:focus-visible{outline:3px solid var(--accent);outline-offset:3px}.result-title{color:#275e75;text-underline-offset:3px}.result-title:hover{text-decoration:underline}
+</style>
 </head>
 <body>
   <header class="site-header">
     <div class="header-inner">
-      <p class="site-name">療育スコープ</p>
+      <p class="site-name"><svg xmlns="http://www.w3.org/2000/svg" class="scope-mark" width="32" height="32" aria-hidden="true" focusable="false" viewBox="0 0 32 32"><rect width="32" height="32" rx="10" fill="#396879"/><g fill="#fff" transform="translate(15.78 16.97) rotate(-31) scale(1.24)"><rect x="-11.43" y="-1.58" width="1.66" height="3.16" rx=".69"/><path d="M-8.95-.91Q-8.95-1.39-8.47-1.42L-3.17-1.78C-3.79-1.04-3.79 1.04-3.17 1.78L-8.47 1.42Q-8.95 1.39-8.95.91Z"/><path d="M-1.68-2.09C.89-2.36 3.95-2.81 6.24-3.27C4.96-1.88 4.96 1.88 6.24 3.27C3.95 2.81.89 2.36-1.68 2.09C-3.18 1.93-3.18-1.93-1.68-2.09Z"/><ellipse cx="8.72" cy="0" rx="2.08" ry="3.91" stroke="#fff" stroke-width="1.08" fill="none"/></g></svg>療育スコープ</p>
     </div>
   </header>
 
@@ -274,7 +304,7 @@
           aria-label="検索する言葉"
         >
         <button class="search-button" type="submit">検索</button>
-      </form>
+      </form><noscript>記事を検索するには、ブラウザでJavaScriptを有効にしてください。</noscript>
       <p class="search-note">サイト内のすべての記事から検索できます。</p>
     </section>
 
@@ -317,106 +347,6 @@
     <a class="contact-link" href="https://contact.ryouikuscope.com/">お問い合わせはこちら</a>
   </footer>
 
-  <script>
-    /*
-      記事データは、記事を追加するときに登録します。
-      title: 検索結果と記事ページで使う見出し
-      summary: 検索結果に表示する短い説明
-      body: 記事本文
-      domain: 療育の5領域
-      keywords: 関連キーワード
-      url: 記事ページのURL
-    */
-    // Previously saved links used an area fragment.
-    function followAreaBookmark() {
-      const key = location.hash.slice(1);
-      const target = Array.from(document.querySelectorAll('.domain-link')).find(link => link.dataset.key === key);
-      if (target) location.replace(target.href);
-    }
-    window.addEventListener('hashchange', followAreaBookmark);
-    followAreaBookmark();
-
-    const articles = [];
-
-    const form = document.getElementById("search-form");
-    const input = document.getElementById("search-input");
-    const results = document.getElementById("search-results");
-
-    function normalize(value) {
-      return value.toLocaleLowerCase("ja").replace(/\s+/g, "");
-    }
-
-    function scoreArticle(article, query) {
-      const q = normalize(query);
-      const title = normalize(article.title || "");
-      const summary = normalize(article.summary || "");
-      const body = normalize(article.body || "");
-      const keywords = (article.keywords || []).map(normalize);
-
-      let score = 0;
-      if (title.includes(q)) score += 100;
-      if (summary.includes(q)) score += 45;
-      if (body.includes(q)) score += 25;
-      if (keywords.some(keyword => keyword.includes(q) || q.includes(keyword))) score += 15;
-
-      // 関連語は記事データ側で登録し、直接一致より低い優先度にする
-      const relatedTerms = article.relatedTerms || [];
-      if (relatedTerms.map(normalize).some(term => term.includes(q) || q.includes(term))) {
-        score += 8;
-      }
-      return score;
-    }
-
-    function renderResults(query) {
-      const ranked = articles
-        .map(article => ({ article, score: scoreArticle(article, query) }))
-        .filter(item => item.score > 0)
-        .sort((a, b) => b.score - a.score);
-
-      results.hidden = false;
-      results.replaceChildren();
-
-      const heading = document.createElement("h2");
-      heading.className = "results-heading";
-      heading.textContent = `「${query}」の検索結果`;
-      results.appendChild(heading);
-
-      if (ranked.length === 0) {
-        const message = document.createElement("p");
-        message.className = "empty-message";
-        message.textContent = "該当する記事はまだありません。別の言葉でも検索してみてください。";
-        results.appendChild(message);
-        return;
-      }
-
-      ranked.forEach(({ article }) => {
-        const item = document.createElement("article");
-        item.className = "result-item";
-
-        const title = document.createElement(article.url ? "a" : "h3");
-        title.className = "result-title";
-        title.textContent = article.title;
-        if (article.url) title.href = article.url;
-
-        const summary = document.createElement("p");
-        summary.className = "result-summary";
-        summary.textContent = article.summary || "";
-
-        item.append(title, summary);
-        results.appendChild(item);
-      });
-    }
-
-    form.addEventListener("submit", event => {
-      event.preventDefault();
-      const query = input.value.trim();
-      if (!query) {
-        input.focus();
-        return;
-      }
-      renderResults(query);
-      results.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-  </script>
+  <script defer src="/articles-25150f9e27.js"></script>
 </body>
 </html>
